@@ -7064,3 +7064,198 @@ ended_at	task	project	seconds	status	load1	variant
 2026-10-25 04:48:46	scan	site	61	ok	3.12	
 2026-10-25 04:49:50	scan	studies/maven-basedir-filesystem	64	ok	4.29	
 2026-10-25 04:50:48	scan	studies/maven-default-plugins	58	ok	4.93	
+2026-10-25 07:10:50	-Prun-its-clean-verify	core/3.x/its-3	1317	failed	2.24	m3-9
+2026-10-25 07:42:49	-Prun-its-clean-verify	core/3.x/its-3	1886	failed	2.50	m3-10
+2026-10-25 08:13:49	-Prun-its-clean-verify	core/3.x/its-3	1825	failed	3.04	m3-10x
+2026-10-25 08:21:11	-Prun-its-clean-install	core/3.x/maven-3	420	ok	2.50	m3-9
+2026-10-25 08:32:59	-Prun-its-clean-install	core/3.x/maven-3	699	ok	4.38	m3-10
+2026-10-25 08:39:45	-Prun-its-clean-install	core/3.x/maven-3	393	ok	3.41	m4-rc7
+2026-10-25 08:47:02	-Prun-its-clean-install	core/3.x/maven-3	425	ok	4.48	m3-10x
+2026-10-25 08:53:30	-Prun-its-clean-install	core/3.x/maven-3	381	ok	2.92	m4-40x
+2026-10-25 09:01:09	-Prun-its-clean-install	core/3.x/maven-3	448	ok	3.21	m4-41x
+2026-10-25 09:23:08	-Prun-its-clean-verify	core/3.x/mvnd-1	1272	ok	2.35	m3-9
+2026-10-25 09:42:24	-Prun-its-clean-verify	core/3.x/mvnd-1	1107	ok	3.29	m3-10
+2026-10-25 10:01:20	-Prun-its-clean-verify	core/3.x/mvnd-1	1112	ok	3.41	m3-10x
+2026-10-25 10:32:45	-Prun-its-clean-verify	core/build-cache	1880	ok	2.52	m3-9
+2026-10-25 11:02:22	-Prun-its-clean-verify	core/build-cache	1741	ok	2.75	m3-10
+2026-10-25 11:38:16	-Prun-its-clean-verify	core/build-cache	2121	ok	3.08	m4-rc7
+2026-10-25 12:07:38	-Prun-its-clean-verify	core/build-cache	1729	ok	2.84	m3-10x
+2026-10-25 12:35:27	-Prun-its-clean-verify	core/build-cache	1637	ok	2.43	m4-40x
+2026-10-25 12:59:30	-Prun-its-clean-verify	core/build-cache	1412	ok	2.70	m4-41x
+2026-10-25 14:06:39	-Prun-its-clean-install	core/maven	4012	ok	7.87	m3-9
+2026-10-25 15:20:59	-Prun-its-clean-install	core/maven	4336	ok	24.57	m3-10
+2026-10-25 16:35:24	-Prun-its-clean-install	core/maven	4328	ok	8.24	m4-rc7
+2026-10-25 19:37:54	-Prun-its-clean-install	core/maven	10821	timeout	20.10	m3-10x
+2026-10-25 22:43:21	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/3.x/its-3	4816	ok	30.88	
+2026-10-25 22:49:52	-Prun-its-clean-install	core/maven	10764	ok	10.85	m4-40x
+2026-10-25 23:05:35	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/3.x/maven-3	1282	ok	14.68	
+2026-10-26 00:19:45	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/3.x/mvnd-1	4231	failed	29.65	
+2026-10-26 00:22:57	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/build-cache	112	ok	7.27	
+2026-10-26 01:23:14	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/maven	3497	ok	4.06	
+2026-10-26 02:03:18	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/maven-4.0.x	2346	ok	3.17	
+2026-10-26 02:31:35	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	core/mvnd	1653	failed	5.86	
+2026-10-26 02:35:56	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	doxia/doxia	259	ok	3.48	
+2026-10-26 02:38:07	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	doxia/sitetools	130	ok	4.90	
+2026-10-26 02:41:47	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	misc/dist-tool	219	ok	19.88	
+2026-10-26 02:42:35	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	misc/gh-actions-shared/v5	47	ok	12.85	
+2026-10-26 02:50:54	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	misc/indexer	492	ok	5.29	
+2026-10-26 02:51:26	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	misc/pom/maven	32	ok	4.37	
+2026-10-26 03:02:34	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	misc/wagon	667	ok	1.98	
+2026-10-26 03:03:37	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core-4/maven-compiler-plugin	62	ok	3.49	
+2026-10-26 03:04:09	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core-4/maven-deploy-plugin	32	ok	4.92	
+2026-10-26 03:05:12	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core-4/maven-install-plugin	63	ok	3.85	
+2026-10-26 03:06:31	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core-4/maven-resources-plugin	76	ok	5.32	
+2026-10-26 03:07:51	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/maven-compiler-plugin	78	ok	4.98	
+2026-10-26 03:09:04	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/maven-deploy-plugin	72	ok	4.74	
+2026-10-26 03:10:43	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/maven-install-plugin	97	ok	2.94	
+2026-10-26 03:11:41	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/maven-resources-plugin	57	ok	4.69	
+2026-10-26 03:12:41	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/maven-site-plugin	58	ok	4.62	
+2026-10-26 03:22:19	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/core/surefire	567	failed	3.66	
+2026-10-26 03:23:19	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging-4/maven-jar-plugin	59	ok	5.16	
+2026-10-26 03:24:14	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging-4/maven-source-plugin	54	ok	4.22	
+2026-10-26 03:25:56	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging/maven-ear-plugin	98	ok	2.75	
+2026-10-26 03:26:53	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging/maven-jar-plugin	56	ok	3.90	
+2026-10-26 03:27:46	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging/maven-jlink-plugin	52	ok	4.13	
+2026-10-26 03:29:25	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging/maven-shade-plugin	97	ok	4.57	
+2026-10-26 03:31:09	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/packaging/maven-source-plugin	102	ok	3.31	
+2026-10-26 03:33:41	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/reporting/jxr	147	ok	2.98	
+2026-10-26 03:35:15	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/reporting/maven-changelog-plugin	93	ok	4.28	
+2026-10-26 03:36:54	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/reporting/maven-changes-plugin	97	ok	4.56	
+2026-10-26 03:38:33	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/reporting/maven-checkstyle-plugin	98	ok	3.56	
+2026-10-26 03:40:43	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/reporting/maven-project-info-reports-plugin	128	ok	3.73	
+2026-10-26 03:42:52	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools-4/plugin-tools	126	ok	3.31	
+2026-10-26 03:44:36	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/archetype	101	ok	3.97	
+2026-10-26 03:46:36	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/enforcer	117	ok	4.34	
+2026-10-26 03:48:05	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/maven-assembly-plugin	86	ok	5.26	
+2026-10-26 03:49:16	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/maven-remote-resources-plugin	70	ok	4.26	
+2026-10-26 03:50:37	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/maven-toolchains-plugin	80	ok	4.33	
+2026-10-26 03:53:15	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/plugin-tools	154	ok	4.37	
+2026-10-26 03:58:06	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/release	288	ok	4.14	
+2026-10-26 04:06:40	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	plugins/tools/scm	508	ok	3.22	
+2026-10-26 04:07:26	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared-4/archiver	45	ok	4.33	
+2026-10-26 04:08:41	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared-4/filtering	74	ok	3.62	
+2026-10-26 04:09:56	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/archiver	74	ok	3.34	
+2026-10-26 04:11:04	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/common-artifact-filters	67	ok	3.79	
+2026-10-26 04:11:45	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/dependency-tree	40	ok	4.00	
+2026-10-26 04:12:44	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/filtering	58	ok	4.93	
+2026-10-26 04:13:24	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/jarsigner	40	ok	5.08	
+2026-10-26 04:17:52	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/reporting-exec	264	ok	4.65	
+2026-10-26 04:22:59	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/reporting-impl	303	ok	3.93	
+2026-10-26 04:23:56	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/script-interpreter	56	ok	3.73	
+2026-10-26 04:27:40	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	shared/shared-utils	223	ok	3.61	
+2026-10-26 04:28:07	clean-install--fae--Dsurefire.rerunFailingTestsCount=2	site	26	ok	3.79	
+2026-10-26 04:54:44	scan	core/3.x/its-3	1561	ok	3.34	
+2026-10-26 05:15:03	scan	core/3.x/maven-3	1215	ok	4.57	
+2026-10-26 05:21:41	scan	core/3.x/mvnd-1	398	ok	4.29	
+2026-10-26 05:24:21	scan	core/build-cache	160	ok	7.68	
+2026-10-26 05:38:18	scan	core/maven	837	ok	5.78	
+2026-10-26 05:49:41	scan	core/maven-4.0.x	683	ok	2.75	
+2026-10-26 05:53:21	scan	core/mvnd	220	ok	2.65	
+2026-10-26 06:02:12	scan	core/resolver	531	ok	2.83	
+2026-10-26 06:03:26	scan	core/resolver-ant-tasks	74	ok	3.97	
+2026-10-26 06:07:29	scan	core/wrapper	243	ok	2.77	
+2026-10-26 06:11:40	scan	doxia/doxia	251	ok	2.07	
+2026-10-26 06:18:28	scan	doxia/sitetools	407	ok	3.04	
+2026-10-26 06:20:29	scan	doxia/tools/converter	121	ok	3.18	
+2026-10-26 06:28:41	scan	misc/archetypes	492	ok	3.17	
+2026-10-26 06:34:31	scan	misc/dist-tool	350	ok	2.96	
+2026-10-26 06:44:08	scan	misc/executor	576	ok	2.82	
+2026-10-26 06:46:12	scan	misc/gh-actions-shared/v5	124	ok	2.04	
+2026-10-26 06:54:14	scan	misc/indexer	482	ok	2.98	
+2026-10-26 06:56:06	scan	misc/pom/apache	112	ok	2.92	
+2026-10-26 06:58:45	scan	misc/pom/apache-resources	158	ok	2.88	
+2026-10-26 07:02:04	scan	misc/pom/maven	199	ok	2.44	
+2026-10-26 07:02:53	scan	misc/skins/fluido	49	ok	3.51	
+2026-10-26 07:09:38	scan	misc/wagon	405	ok	1.76	
+2026-10-26 07:11:10	scan	plexus/build-api	92	ok	2.19	
+2026-10-26 07:12:14	scan	plexus/classworlds	64	ok	2.72	
+2026-10-26 07:12:57	scan	plexus/codehaus-plexus.github.io	43	ok	3.05	
+2026-10-26 07:15:56	scan	plexus/components/archiver	179	ok	2.71	
+2026-10-26 07:27:13	scan	plexus/components/compiler	676	ok	2.17	
+2026-10-26 07:27:59	scan	plexus/components/i18n	46	ok	3.03	
+2026-10-26 07:28:44	scan	plexus/components/interactivity	45	ok	3.15	
+2026-10-26 07:31:01	scan	plexus/components/interpolation	136	ok	3.49	
+2026-10-26 07:32:24	scan	plexus/components/io	83	ok	4.01	
+2026-10-26 07:34:07	scan	plexus/components/languages	102	ok	4.03	
+2026-10-26 07:36:09	scan	plexus/components/resources	122	ok	2.51	
+2026-10-26 07:37:28	scan	plexus/components/sec-dispatcher	78	ok	2.46	
+2026-10-26 07:38:26	scan	plexus/components/velocity	58	ok	2.71	
+2026-10-26 07:47:22	scan	plexus/modello	535	ok	2.16	
+2026-10-26 07:48:16	scan	plexus/pom/plexus	54	ok	4.83	
+2026-10-26 07:49:26	scan	plexus/testing	70	ok	4.00	
+2026-10-26 07:51:38	scan	plexus/utils	131	ok	2.11	
+2026-10-26 07:53:07	scan	plexus/xml	89	ok	3.71	
+2026-10-26 07:55:40	scan	plugins/core-4/maven-clean-plugin	153	ok	4.54	
+2026-10-26 07:58:18	scan	plugins/core-4/maven-compiler-plugin	157	ok	3.88	
+2026-10-26 08:00:25	scan	plugins/core-4/maven-deploy-plugin	127	ok	4.31	
+2026-10-26 08:02:03	scan	plugins/core-4/maven-install-plugin	97	ok	3.94	
+2026-10-26 08:03:17	scan	plugins/core-4/maven-resources-plugin	74	ok	3.29	
+2026-10-26 08:05:59	scan	plugins/core/maven-clean-plugin	162	ok	3.20	
+2026-10-26 08:07:17	scan	plugins/core/maven-compiler-plugin	78	ok	3.92	
+2026-10-26 08:08:19	scan	plugins/core/maven-deploy-plugin	62	ok	3.42	
+2026-10-26 08:09:56	scan	plugins/core/maven-install-plugin	97	ok	2.73	
+2026-10-26 08:11:18	scan	plugins/core/maven-resources-plugin	82	ok	2.78	
+2026-10-26 08:12:51	scan	plugins/core/maven-site-plugin	93	ok	4.19	
+2026-10-26 08:17:36	scan	plugins/core/surefire	285	ok	2.21	
+2026-10-26 08:18:18	scan	plugins/packaging-4/maven-jar-plugin	42	ok	2.15	
+2026-10-26 08:19:21	scan	plugins/packaging-4/maven-source-plugin	63	ok	2.51	
+2026-10-26 08:21:06	scan	plugins/packaging/maven-acr-plugin	105	ok	3.59	
+2026-10-26 08:25:11	scan	plugins/packaging/maven-ear-plugin	244	ok	2.28	
+2026-10-26 08:26:07	scan	plugins/packaging/maven-ejb-plugin	55	ok	3.55	
+2026-10-26 08:27:04	scan	plugins/packaging/maven-jar-plugin	56	ok	4.62	
+2026-10-26 08:27:59	scan	plugins/packaging/maven-jlink-plugin	55	ok	3.01	
+2026-10-26 08:28:50	scan	plugins/packaging/maven-jmod-plugin	51	ok	2.79	
+2026-10-26 08:30:49	scan	plugins/packaging/maven-rar-plugin	119	ok	2.44	
+2026-10-26 08:32:23	scan	plugins/packaging/maven-shade-plugin	94	ok	5.06	
+2026-10-26 08:33:19	scan	plugins/packaging/maven-source-plugin	56	ok	3.64	
+2026-10-26 08:35:24	scan	plugins/packaging/maven-war-plugin	124	ok	2.78	
+2026-10-26 08:37:13	scan	plugins/reporting/jxr	109	ok	3.37	
+2026-10-26 08:38:13	scan	plugins/reporting/maven-changelog-plugin	60	ok	4.14	
+2026-10-26 08:39:49	scan	plugins/reporting/maven-changes-plugin	96	ok	3.75	
+2026-10-26 08:42:51	scan	plugins/reporting/maven-checkstyle-plugin	181	ok	2.96	
+2026-10-26 08:44:51	scan	plugins/reporting/maven-doap-plugin	118	ok	4.63	
+2026-10-26 08:47:06	scan	plugins/reporting/maven-javadoc-plugin	135	ok	3.33	
+2026-10-26 08:48:18	scan	plugins/reporting/maven-jdeps-plugin	71	ok	2.99	
+2026-10-26 08:52:27	scan	plugins/reporting/maven-pmd-plugin	249	ok	3.06	
+2026-10-26 08:53:53	scan	plugins/reporting/maven-project-info-reports-plugin	86	ok	3.15	
+2026-10-26 08:57:41	scan	plugins/tools-4/plugin-tools	228	ok	3.98	
+2026-10-26 09:03:37	scan	plugins/tools/archetype	356	ok	2.43	
+2026-10-26 09:05:25	scan	plugins/tools/enforcer	108	ok	4.22	
+2026-10-26 09:06:45	scan	plugins/tools/maven-antrun-plugin	79	ok	3.75	
+2026-10-26 09:07:55	scan	plugins/tools/maven-artifact-plugin	70	ok	5.20	
+2026-10-26 09:10:26	scan	plugins/tools/maven-assembly-plugin	151	ok	2.54	
+2026-10-26 09:12:17	scan	plugins/tools/maven-dependency-plugin	111	ok	3.47	
+2026-10-26 09:13:21	scan	plugins/tools/maven-gpg-plugin	64	ok	3.81	
+2026-10-26 09:15:51	scan	plugins/tools/maven-help-plugin	150	ok	3.57	
+2026-10-26 09:17:14	scan	plugins/tools/maven-invoker-plugin	82	ok	3.41	
+2026-10-26 09:18:18	scan	plugins/tools/maven-jarsigner-plugin	63	ok	4.60	
+2026-10-26 09:19:46	scan	plugins/tools/maven-jdeprscan-plugin	88	ok	3.46	
+2026-10-26 09:21:17	scan	plugins/tools/maven-remote-resources-plugin	91	ok	2.81	
+2026-10-26 09:22:28	scan	plugins/tools/maven-scm-publish-plugin	71	ok	2.65	
+2026-10-26 09:23:19	scan	plugins/tools/maven-scripting-plugin	51	ok	4.31	
+2026-10-26 09:24:34	scan	plugins/tools/maven-toolchains-plugin	75	ok	3.00	
+2026-10-26 09:28:01	scan	plugins/tools/plugin-tools	207	ok	3.00	
+2026-10-26 09:30:51	scan	plugins/tools/release	170	ok	2.37	
+2026-10-26 09:36:45	scan	plugins/tools/scm	354	ok	1.67	
+2026-10-26 09:37:36	scan	shared-4/archiver	51	ok	2.76	
+2026-10-26 09:38:20	scan	shared-4/filtering	44	ok	3.73	
+2026-10-26 09:40:06	scan	shared/archiver	106	ok	3.50	
+2026-10-26 09:41:35	scan	shared/common-artifact-filters	88	ok	3.13	
+2026-10-26 09:42:44	scan	shared/dependency-analyzer	69	ok	2.47	
+2026-10-26 09:43:38	scan	shared/dependency-tree	54	ok	3.52	
+2026-10-26 09:44:45	scan	shared/file-management	67	ok	3.12	
+2026-10-26 09:46:00	scan	shared/filtering	75	ok	3.49	
+2026-10-26 09:47:06	scan	shared/invoker	66	ok	4.19	
+2026-10-26 09:48:10	scan	shared/jarsigner	64	ok	4.88	
+2026-10-26 09:49:20	scan	shared/mapping	70	ok	3.01	
+2026-10-26 09:51:04	scan	shared/reporting-api	103	ok	2.50	
+2026-10-26 09:52:18	scan	shared/reporting-exec	73	ok	3.79	
+2026-10-26 09:53:17	scan	shared/reporting-impl	59	ok	4.16	
+2026-10-26 09:54:52	scan	shared/script-interpreter	94	ok	3.42	
+2026-10-26 09:56:34	scan	shared/shared-jar	102	ok	3.32	
+2026-10-26 09:58:10	scan	shared/shared-resources	96	ok	2.78	
+2026-10-26 09:59:27	scan	shared/shared-utils	77	ok	3.31	
+2026-10-26 10:03:51	scan	sisu/sisu-project	264	ok	2.42	
+2026-10-26 10:05:09	scan	site	78	ok	4.21	
+2026-10-26 10:06:33	scan	studies/maven-basedir-filesystem	83	ok	2.98	
+2026-10-26 10:07:46	scan	studies/maven-default-plugins	73	ok	3.41	
