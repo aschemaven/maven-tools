@@ -171,12 +171,46 @@ status_file="${state_dir}/nightly-status.txt"
 stamp() { date '+%F %T'; }
 
 # --- single instance ------------------------------------------------------
+# mkdir is the atomic test-and-set; the pid file is what makes a lock left
+# behind by a killed run recoverable. Asking only whether the directory exists
+# turns one interrupted night into an open-ended outage: the run of 2026-11-30
+# 21:00 was killed mid-flight by the reboot of 2026-12-02 08:19, and the nine
+# nights from 2026-12-02 to 2026-12-10 all exited right here. Not one could report it -- this point is
+# above notify_failure(), so the mail channel does not exist yet. compat-tick
+# yields to this same lock, so the matrix stood still with it for nine days.
+# run-compat-matrix has carried the pid check since 2026-10; this mirrors it.
 lock="${root}/.jqa-nightly.lock"
 if ! mkdir "${lock}" 2>/dev/null; then
-  echo "[$(stamp)] another jqa-nightly is running (${lock}); exiting" >&2
-  exit 0
+  lock_pid=$(cat "${lock}/pid" 2>/dev/null || echo "")
+  if [[ -n "${lock_pid}" ]] && kill -0 "${lock_pid}" 2>/dev/null; then
+    echo "[$(stamp)] another jqa-nightly is running (pid ${lock_pid}); exiting" >&2
+    exit 0
+  fi
+  echo "[$(stamp)] clearing stale ${lock} (pid '${lock_pid:-none}' is gone)" >&2
+  rm -rf "${lock}"
+  mkdir "${lock}" 2>/dev/null || {
+    echo "[$(stamp)] cannot acquire ${lock}; exiting" >&2
+    exit 0
+  }
 fi
-trap 'rm -rf "${lock}"' EXIT
+echo "$$" > "${lock}/pid"
+# Two protections, for two different cases -- both measured 2026-12-08. A
+# subshell that exits does not fire this trap at all, because bash does not run
+# the parent's EXIT trap there; that is what keeps a forked stage from
+# releasing early, and it has to be, because $$ is UNCHANGED in a subshell, so
+# the pid check alone would not stop one. The pid check covers the other case:
+# a separate child process, where $$ does differ.
+release_lock() {
+  [[ -f "${lock}/pid" ]] || return 0
+  [[ "$(cat "${lock}/pid" 2>/dev/null)" == "$$" ]] || return 0
+  rm -rf "${lock}"
+}
+# EXIT alone does not cover a kill: SIGTERM (launchd stopping the job, a plain
+# "kill") would leave the directory behind. The stale-pid check above recovers
+# from that next time, but releasing here keeps the common case clean.
+trap release_lock EXIT
+trap 'release_lock; exit 143' TERM
+trap 'release_lock; exit 130' INT
 
 # --- notification ---------------------------------------------------------
 notify_failure() {

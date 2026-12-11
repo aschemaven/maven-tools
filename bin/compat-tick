@@ -99,10 +99,18 @@ in_nightly_window() {
 # Nothing coordinated them: on godestorm the nightly occupies 03:00 to roughly
 # 15:00, which swallows the whole default build window, and a "runner" would
 # start on top of it every hour. Yield to the nightly whatever the role says --
-# it holds a lock directory for exactly as long as it runs, so this needs no
-# second source of truth. FORCE_BUILD still wins, for a deliberate manual run.
+# its lock directory is the one source of truth. FORCE_BUILD still wins, for a
+# deliberate manual run.
+#
+# Check the pid, exactly as matrix_running() below does. Trusting the directory
+# alone cost nine days: a nightly killed by the reboot of 2026-12-02 left its
+# lock behind, and from then on every hourly tick declined both the sync and
+# the build while nothing whatsoever was running.
 nightly_running() {
-  [[ -d "${root}/.jqa-nightly.lock" ]]
+  local lp
+  [[ -d "${root}/.jqa-nightly.lock" ]] || return 1
+  lp=$(cat "${root}/.jqa-nightly.lock/pid" 2>/dev/null || echo "")
+  [[ -n "${lp}" ]] && kill -0 "${lp}" 2>/dev/null
 }
 # Minutes until the nightly's next launch, from the launchd job that actually
 # fires it. Returns non-zero when that cannot be read, which DISABLES the lead
