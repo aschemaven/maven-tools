@@ -329,14 +329,33 @@ finish() {
 # Docker Desktop on macOS is a GUI application, not a daemon -- it does not
 # come back on its own, and launchd cannot start it as a service. Asking the
 # logged-in session to open it works and is cheap.
+# Where Docker Desktop actually is. /Applications/Docker.app was hardcoded, and
+# godestorm has not had it there since the cask changed: measured 2026-12-15,
+# the bundle sits at
+#   /usr/local/Caskroom/docker-desktop/4.101.0,247714/Docker.app
+# so the guard below was simply false. "open -a Docker" was never even
+# attempted, and the run reported "cannot be started here" while a fully
+# installed Docker Desktop sat one glob away. An unmatched glob stays literal
+# and fails -d, so no nullglob is needed.
+docker_desktop_app() {
+  local p
+  for p in /Applications/Docker.app "${HOME}/Applications/Docker.app" \
+           /usr/local/Caskroom/docker-desktop/*/Docker.app \
+           /opt/homebrew/Caskroom/docker-desktop/*/Docker.app; do
+    [[ -d "${p}" ]] && { echo "${p}"; return 0; }
+  done
+  return 1
+}
 ensure_docker() {
   command -v docker >/dev/null 2>&1 || {
     echo "[$(stamp)] no docker command; publish will not work" >&2; return 1; }
   docker info >/dev/null 2>&1 && return 0
-  [[ "$(uname -s)" == "Darwin" && -d /Applications/Docker.app ]] || {
+  local app=""
+  [[ "$(uname -s)" == "Darwin" ]] && app=$(docker_desktop_app || true)
+  [[ -n "${app}" ]] || {
     echo "[$(stamp)] docker unreachable and cannot be started here" >&2; return 1; }
-  echo "[$(stamp)] docker unreachable; starting Docker Desktop"
-  open -a Docker >/dev/null 2>&1 || true
+  echo "[$(stamp)] docker unreachable; starting ${app}"
+  open -a "${app}" >/dev/null 2>&1 || true
   local i
   for i in $(seq 1 "${DOCKER_WAIT_TRIES:-36}"); do
     sleep 5
