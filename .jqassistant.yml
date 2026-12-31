@@ -37,7 +37,14 @@ jqassistant:
       version: 0.1.0-SNAPSHOT
     - group-id: de.kontext-e.jqassistant.plugin
       artifact-id: jqassistant.plugin.git
-      version: 2.4.2
+      # Pinned to the TIMESTAMPED snapshot, not the bare 2.4.3-SNAPSHOT: that
+      # string has already meant three different jars. 2.4.2 released the
+      # repository-anchored lookups and dropped the global commit lookup the
+      # GitHub plugin needs, which is the NoSuchMethodError that broke every
+      # night from 30 October. 2.4.3 adds findCommitBySha(Store, String) --
+      # a commit SHA is content-addressed, so a global lookup is the correct
+      # shape for it.
+      version: 2.4.3-20261231.120359-3
   scan:
     continue-on-error: true
     # We need this with the Maven scanner as it only scans target/ by default

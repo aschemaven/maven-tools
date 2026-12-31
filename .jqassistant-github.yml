@@ -17,10 +17,23 @@ jqassistant:
   plugins:
     - group-id: de.kontext-e.jqassistant.plugin
       artifact-id: jqassistant.plugin.git
-      version: 2.4.2
+      # Pinned to the TIMESTAMPED snapshot, not the bare 2.4.3-SNAPSHOT: that
+      # string has already meant three different jars. 2.4.2 released the
+      # repository-anchored lookups and dropped the global commit lookup the
+      # GitHub plugin needs, which is the NoSuchMethodError that broke every
+      # night from 30 October. 2.4.3 adds findCommitBySha(Store, String) --
+      # a commit SHA is content-addressed, so a global lookup is the correct
+      # shape for it.
+      version: 2.4.3-20261231.120359-3
     - group-id: org.jqassistant.plugin
       artifact-id: jqassistant-github-plugin
-      version: GAsc-1.3.6-SNAPSHOT
+      # Rebuilt against 2.4.3 to call findCommitBySha. GAsc-1.3.6-SNAPSHOT
+      # calls the two-argument getCommitDescriptorFromDB, which 2.4.3 no
+      # longer has, so these two versions must move together.
+      # Timestamped for the same reason as the git plugin above: immutable,
+      # and godestorm's metadata for the previous snapshot had gone four
+      # months without a remote re-check.
+      version: GAsc-1.3.7-20261231.122057-1
   scan:
     continue-on-error: true
     include:
