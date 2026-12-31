@@ -374,9 +374,28 @@ release_lock() {
 # EXIT alone does not cover a kill: SIGTERM (launchd stopping the job, a plain
 # "kill") would leave the directory behind. The stale-pid check above recovers
 # from that next time, but releasing here keeps the common case clean.
-trap release_lock EXIT
-trap 'release_lock; exit 143' TERM
-trap 'release_lock; exit 130' INT
+# Housekeeping must not sit downstream of success. prune_stores used to run
+# only after the scan cycle, so ANY failing stage skipped it. Measured on
+# godestorm: the github stage failed 60 consecutive nights and the stores grew
+# back from 19 GB to 66 GB at about 3.7 GB a night, until the volume hit 100%
+# and the disk itself became a second, unrelated-looking fault. Whether a store
+# is superseded has nothing to do with whether tonight's graph turned out
+# usable, so the decision belongs in the exit path, not after the last stage.
+#
+# Runs BEFORE release_lock: a concurrent run must not start while this is still
+# removing directories.
+prune_on_exit() {
+  # The trap is installed here, directly after the lock is taken, but
+  # prune_stores is defined much further down. Between those two points there
+  # is nothing to prune anyway -- no store has been written yet -- so a missing
+  # definition is a silent no-op rather than a "command not found" on exit.
+  declare -F prune_stores >/dev/null 2>&1 || return 0
+  [[ -d "${root}/jqassistant" ]] || return 0
+  prune_stores || true
+}
+trap 'prune_on_exit; release_lock' EXIT
+trap 'prune_on_exit; release_lock; exit 143' TERM
+trap 'prune_on_exit; release_lock; exit 130' INT
 
 # --- 0a. Docker ------------------------------------------------------------
 # Only the publish stage needs Docker, but it is the LAST stage: a Docker that
