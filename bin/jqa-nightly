@@ -199,12 +199,30 @@ notify_failure() {
   local title="jQA nightly FAILED: ${stage}"
   (( streak_n > 1 )) && title+=" (${streak_n} in a row since ${streak_since})"
   local msg="host $(hostname -s), see ${logdir}"
+  # Alert on CHANGE, not on state. Sixty consecutive nights of a byte-identical
+  # mail trains the reader to ignore the channel -- and that is precisely what
+  # happened here: the github stage broke on 30 October and the mails saying so
+  # stopped being read long before anyone looked at why. So: mail on a
+  # transition (first failure at this stage, or the failing stage changed) and
+  # after that only every NIGHTLY_DIGEST_EVERY-th night while it stays broken.
+  #
+  # The per-run summary from notify_summary is deliberately NOT gated: that one
+  # is the heartbeat and is meant to arrive nightly. This gate is what removes
+  # the second, redundant mail per night.
+  local every="${NIGHTLY_DIGEST_EVERY:-7}"
+  # A bad value must not turn into a division by zero inside (( )) below.
+  [[ "${every}" =~ ^[1-9][0-9]*$ ]] || every=7
+  local tell="yes"
+  if (( streak_n > 1 )) && (( streak_n % every != 0 )); then
+    tell="no"
+    echo "[$(stamp)] ${stage} failing since ${streak_since} (${streak_n} nights); failure mail suppressed, next at ${every}" >&2
+  fi
   # The mail goes FIRST. A desktop notification can block forever when no
   # session can display it -- measured on godestorm over ssh, where
   # terminal-notifier hung for 25 minutes, the run never advanced past the
   # first failed stage and the mail that was supposed to report it was never
   # sent. The notifier is a convenience; the mail is the actual channel.
-  if [[ -n "${NIGHTLY_MAIL}" ]] && command -v mail >/dev/null 2>&1; then
+  if [[ "${tell}" == "yes" ]] && [[ -n "${NIGHTLY_MAIL}" ]] && command -v mail >/dev/null 2>&1; then
     # Carry the actual error. A mail with nothing but the stage name cost six
     # days once: the cause ("cannot connect to the Docker daemon") sat in the
     # log the whole time while the mails said only "FAILED: publish".
