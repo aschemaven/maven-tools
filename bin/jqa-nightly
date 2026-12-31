@@ -170,52 +170,34 @@ heads_cur="${state_dir}/nightly-heads.current"
 status_file="${state_dir}/nightly-status.txt"
 stamp() { date '+%F %T'; }
 
-# --- single instance ------------------------------------------------------
-# mkdir is the atomic test-and-set; the pid file is what makes a lock left
-# behind by a killed run recoverable. Asking only whether the directory exists
-# turns one interrupted night into an open-ended outage: the run of 2026-11-30
-# 21:00 was killed mid-flight by the reboot of 2026-12-02 08:19, and the nine
-# nights from 2026-12-02 to 2026-12-10 all exited right here. Not one could report it -- this point is
-# above notify_failure(), so the mail channel does not exist yet. compat-tick
-# yields to this same lock, so the matrix stood still with it for nine days.
-# run-compat-matrix has carried the pid check since 2026-10; this mirrors it.
-lock="${root}/.jqa-nightly.lock"
-if ! mkdir "${lock}" 2>/dev/null; then
-  lock_pid=$(cat "${lock}/pid" 2>/dev/null || echo "")
-  if [[ -n "${lock_pid}" ]] && kill -0 "${lock_pid}" 2>/dev/null; then
-    echo "[$(stamp)] another jqa-nightly is running (pid ${lock_pid}); exiting" >&2
-    exit 0
-  fi
-  echo "[$(stamp)] clearing stale ${lock} (pid '${lock_pid:-none}' is gone)" >&2
-  rm -rf "${lock}"
-  mkdir "${lock}" 2>/dev/null || {
-    echo "[$(stamp)] cannot acquire ${lock}; exiting" >&2
-    exit 0
-  }
-fi
-echo "$$" > "${lock}/pid"
-# Two protections, for two different cases -- both measured 2026-12-08. A
-# subshell that exits does not fire this trap at all, because bash does not run
-# the parent's EXIT trap there; that is what keeps a forked stage from
-# releasing early, and it has to be, because $$ is UNCHANGED in a subshell, so
-# the pid check alone would not stop one. The pid check covers the other case:
-# a separate child process, where $$ does differ.
-release_lock() {
-  [[ -f "${lock}/pid" ]] || return 0
-  [[ "$(cat "${lock}/pid" 2>/dev/null)" == "$$" ]] || return 0
-  rm -rf "${lock}"
-}
-# EXIT alone does not cover a kill: SIGTERM (launchd stopping the job, a plain
-# "kill") would leave the directory behind. The stale-pid check above recovers
-# from that next time, but releasing here keeps the common case clean.
-trap release_lock EXIT
-trap 'release_lock; exit 143' TERM
-trap 'release_lock; exit 130' INT
-
 # --- notification ---------------------------------------------------------
+# How many nights in a row this same stage has failed, and since when.
+# A failure mail that reads the same on night 1 and night 31 cannot be acted
+# on: the github stage failed 31 times between 2026-10-30 and 2026-12-15 with
+# the identical subject "jQA nightly FAILED: github", and nothing published
+# after 2026-10-27. Deleting those mails was the only reasonable response to
+# them. The streak is what distinguishes a bad night from a dead pipeline.
+failure_streak() {
+  local stage="$1" f="${state_dir}/failure-streak"
+  local prev_stage="" count=0 since=""
+  if [[ -f "${f}" ]]; then
+    IFS=$'\t' read -r prev_stage count since < "${f}" || true
+  fi
+  if [[ "${prev_stage}" == "${stage}" ]] && [[ "${count}" =~ ^[0-9]+$ ]]; then
+    count=$(( count + 1 ))
+  else
+    count=1; since=$(date '+%F')
+  fi
+  printf '%s\t%s\t%s\n' "${stage}" "${count}" "${since}" > "${f}"
+  printf '%s\t%s\n' "${count}" "${since}"
+}
+
 notify_failure() {
   local stage="$1" logdir="$2" errlog="${3-}"
+  local streak_n streak_since
+  IFS=$'\t' read -r streak_n streak_since < <(failure_streak "${stage}")
   local title="jQA nightly FAILED: ${stage}"
+  (( streak_n > 1 )) && title+=" (${streak_n} in a row since ${streak_since})"
   local msg="host $(hostname -s), see ${logdir}"
   # The mail goes FIRST. A desktop notification can block forever when no
   # session can display it -- measured on godestorm over ssh, where
@@ -229,6 +211,17 @@ notify_failure() {
     {
       printf 'Stage: %s\nHost: %s\nLogs: %s\nTime: %s\n' \
         "${stage}" "$(hostname -s)" "${logdir}" "$(stamp)"
+      (( streak_n > 1 )) && printf 'Streak: %s consecutive failures at this stage since %s\n' \
+        "${streak_n}" "${streak_since}"
+      # The number that actually says whether the pipeline is delivering. A
+      # stage can fail for weeks while the mails look like isolated incidents.
+      local last_pub
+      last_pub=$(ls -1t "${root}"/logs/publish-*.log 2>/dev/null | head -1)
+      if [[ -n "${last_pub}" ]]; then
+        printf 'Last publish attempt: %s\n' "$(date -r "${last_pub}" '+%F %T')"
+      else
+        printf 'Last publish attempt: none on record\n'
+      fi
       local src=""
       [[ -n "${errlog}" && -f "${errlog}" ]] && src="${errlog}"
       [[ -z "${src}" && -d "${logdir}" ]] && src=$(ls -1t "${logdir}"/*.log 2>/dev/null | head -1)
@@ -316,9 +309,74 @@ finish() {
     exit 1
   fi
   echo "[$(stamp)] OK (${stage}); logs: ${logdir}"
-  [[ "${stage}" == "complete" ]] && notify_summary "${logdir}" "OK"
+  # Only a complete run clears the streak. Clearing it per successful stage
+  # would reset the counter every night at the first stage and never report
+  # anything, which is the bug this exists to prevent.
+  if [[ "${stage}" == "complete" ]]; then
+    rm -f "${state_dir}/failure-streak"
+    notify_summary "${logdir}" "OK"
+  fi
   return 0
 }
+
+# --- single instance ------------------------------------------------------
+# mkdir is the atomic test-and-set; the pid file is what makes a lock left
+# behind by a killed run recoverable. Asking only whether the directory exists
+# turns one interrupted night into an open-ended outage: the run of 2026-11-30
+# 21:00 was killed mid-flight by the reboot of 2026-12-02 08:19, and the nine
+# nights from 2026-12-02 to 2026-12-10 all exited right here, and not one could
+# report it: the notification section used to sit BELOW this point, so the mail
+# channel did not exist yet. It is defined above now, for exactly that reason.
+# compat-tick yields to this same lock, so the matrix stood still with it for
+# nine days.
+# run-compat-matrix has carried the pid check since 2026-10; this mirrors it.
+lock="${root}/.jqa-nightly.lock"
+if ! mkdir "${lock}" 2>/dev/null; then
+  lock_pid=$(cat "${lock}/pid" 2>/dev/null || echo "")
+  if [[ -n "${lock_pid}" ]] && kill -0 "${lock_pid}" 2>/dev/null; then
+    # A live pid is the legitimate case -- a long run overlapping the next
+    # trigger -- so it is not an error. But a run that is still holding the
+    # lock a day later is not "busy", it is stuck, and every following night
+    # exits here and says nothing. Report that once per night instead.
+    lock_age_h=$(( ( $(date +%s) - $(stat -f %m "${lock}" 2>/dev/null || date +%s) ) / 3600 ))
+    if (( lock_age_h >= ${NIGHTLY_LOCK_WARN_HOURS:-24} )); then
+      # The stage string is the streak key, so it must NOT carry the hour
+      # count: that changes every night and would reset the counter on exactly
+      # the outage it is meant to measure. The age goes to the log, which the
+      # mail quotes anyway.
+      echo "[$(stamp)] lock held ${lock_age_h}h by pid ${lock_pid}; reporting" >&2
+      notify_failure "stuck (lock held too long)" \
+                     "${root}/logs" "${root}/logs/jqa-nightly.err.log"
+    else
+      echo "[$(stamp)] another jqa-nightly is running (pid ${lock_pid}); exiting" >&2
+    fi
+    exit 0
+  fi
+  echo "[$(stamp)] clearing stale ${lock} (pid '${lock_pid:-none}' is gone)" >&2
+  rm -rf "${lock}"
+  mkdir "${lock}" 2>/dev/null || {
+    echo "[$(stamp)] cannot acquire ${lock}; exiting" >&2
+    exit 0
+  }
+fi
+echo "$$" > "${lock}/pid"
+# Two protections, for two different cases -- both measured 2026-12-08. A
+# subshell that exits does not fire this trap at all, because bash does not run
+# the parent's EXIT trap there; that is what keeps a forked stage from
+# releasing early, and it has to be, because $$ is UNCHANGED in a subshell, so
+# the pid check alone would not stop one. The pid check covers the other case:
+# a separate child process, where $$ does differ.
+release_lock() {
+  [[ -f "${lock}/pid" ]] || return 0
+  [[ "$(cat "${lock}/pid" 2>/dev/null)" == "$$" ]] || return 0
+  rm -rf "${lock}"
+}
+# EXIT alone does not cover a kill: SIGTERM (launchd stopping the job, a plain
+# "kill") would leave the directory behind. The stale-pid check above recovers
+# from that next time, but releasing here keeps the common case clean.
+trap release_lock EXIT
+trap 'release_lock; exit 143' TERM
+trap 'release_lock; exit 130' INT
 
 # --- 0a. Docker ------------------------------------------------------------
 # Only the publish stage needs Docker, but it is the LAST stage: a Docker that
