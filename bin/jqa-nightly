@@ -313,8 +313,15 @@ finish() {
   # would reset the counter every night at the first stage and never report
   # anything, which is the bug this exists to prevent.
   if [[ "${stage}" == "complete" ]]; then
-    rm -f "${state_dir}/failure-streak"
-    notify_summary "${logdir}" "OK"
+    if [[ -n "${degraded:-}" ]]; then
+      # A degraded night is NOT a success, so the streak file stays: a stage
+      # that fails every night while everything else succeeds is exactly the
+      # case where "since when" is the only useful number.
+      notify_summary "${logdir}" "DEGRADED (${degraded})"
+    else
+      rm -f "${state_dir}/failure-streak"
+      notify_summary "${logdir}" "OK"
+    fi
   fi
   return 0
 }
@@ -396,6 +403,11 @@ prune_on_exit() {
 trap 'prune_on_exit; release_lock' EXIT
 trap 'prune_on_exit; release_lock; exit 143' TERM
 trap 'prune_on_exit; release_lock; exit 130' INT
+
+# Stages that failed without ending the run (see section 3). A space-separated
+# STRING, not an array: this script runs under /bin/bash, which is 3.2.57 on
+# macOS, and there "set -u" aborts on ${arr[@]} of an empty array.
+degraded=""
 
 # --- 0a. Docker ------------------------------------------------------------
 # Only the publish stage needs Docker, but it is the LAST stage: a Docker that
@@ -827,9 +839,24 @@ else
 fi
 run_stage scan "${scan_projects}" || finish FAILED scan "${logdir}"
 
-# --- 3. GitHub + analyze always ------------------------------------------
-run_stage github  || finish FAILED github  "${logdir}"
-run_stage analyze || finish FAILED analyze "${logdir}"
+# --- 3. GitHub + analyze: enrichment, not the graph itself ----------------
+# These two used to abort the run. They must not. The build and the scan of all
+# ~122 repositories succeeded on every one of the 60 nights the github stage
+# failed, and every one of those graphs was discarded unpublished because an
+# enrichment step could not link against its plugin -- the last publication was
+# 27 October. A graph without issues and pull requests is worth incomparably
+# more than no graph at all.
+#
+# A degraded stage is recorded, reported and still published; it does not end
+# the run. Name a stage in NIGHTLY_REQUIRED_STAGES to make it fatal again.
+for _stage in github analyze; do
+  run_stage "${_stage}" && continue
+  case " ${NIGHTLY_REQUIRED_STAGES:-} " in
+    *" ${_stage} "*) finish FAILED "${_stage}" "${logdir}" ;;
+  esac
+  echo "[$(stamp)] DEGRADED: stage ${_stage} failed -- continuing" >&2
+  degraded="${degraded:+${degraded} }${_stage}"
+done
 
 # --- 4. publish -----------------------------------------------------------
 # stage -> verify -> switch. Only the switch makes the new state visible; if a
@@ -875,6 +902,16 @@ fi
 # --- 5. verify coverage against the GitHub API ----------------------------
 # Runs against the published database -- normally the store just promoted, and
 # with --incremental the database that was just written.
+# Pointless, and actively misleading, when the github stage itself degraded:
+# the check would report every repository as under-covered and send a SECOND
+# mail about a failure that has already been reported once. Degradation must
+# not fan out into extra alerts.
+case " ${degraded:-} " in
+  *" github "*)
+    echo "[$(stamp)] skipping GitHub coverage check -- the github stage degraded" >&2
+    VERIFY_GITHUB=false
+    ;;
+esac
 if [[ "${VERIFY_GITHUB:-true}" == "true" ]]; then
   echo "[$(stamp)] verifying GitHub coverage against the API"
   if ./bin/jqa-verify-github --bolt "${VERIFY_BOLT:-bolt://localhost:7688}" > "${state_dir}/github-coverage.txt" 2>&1; then
