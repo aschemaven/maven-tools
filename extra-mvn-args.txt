@@ -23,7 +23,31 @@ misc/wagon -Dsurefire.timeout=600
 # 10 minutes so a stuck IT becomes a measurable failure instead of an
 # overnight stall (observed: core/maven-4.0.x hung 13h after a
 # MavenITmng6759 OOM in a sub-fork during RC-6 prep).
-core/maven-4.0.x -Dsurefire.timeout=600
+#
+# core/maven-4.0.x is 7200 and not 600, because surefire.timeout maps to
+# forkedProcessTimeoutInSeconds, which bounds the WHOLE test JVM and not one
+# stuck IT. core-it-suite does not set it itself, so ours applied and capped
+# the entire suite at ten minutes. Measured 2027-01-01, after the Mimir
+# timeouts were removed from the same build:
+#
+#   Maven Core ITs suite ....... FAILURE [11:04 min]   (600 s fork + overhead)
+#   Tests run: 192, Failures: 0, Errors: 0, Skipped: 7
+#
+# Every test that ran passed; the suite was killed mid-flight. For scale, the
+# 3.x equivalent runs 877 tests in 1:18 h. So this line guaranteed a red cell
+# in all six columns for as long as it has been here, and the red said nothing
+# about Maven.
+#
+# The hang it was written for is still caught, one level out:
+# MATRIX_CELL_TIMEOUT bounds a cell at three hours by default, which did not
+# exist when the 13 h stall was observed. 7200 keeps an inner guard at a value
+# the suite can actually reach.
+#
+# its-3 keeps 600 deliberately: the same property demonstrably does NOT take
+# effect there (it runs all 877 tests over 1:18 h with surefire 3.5.6), and
+# its red is 19 genuine test errors, not a timeout. Changing its value would
+# be a change with no measured effect.
+core/maven-4.0.x -Dsurefire.timeout=7200
 core/3.x/its-3 -Dsurefire.timeout=600
 core/3.x/mvnd-1 -Dsurefire.timeout=600
 core/mvnd -Dsurefire.timeout=600
