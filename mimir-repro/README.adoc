@@ -1,0 +1,146 @@
+= Reproducer: Mimir burns PT1M when Maven runs with a sandboxed user home
+:toc:
+:icons: font
+
+== What this reproduces
+
+A Maven build that loads the Mimir extension (`eu.maveniverse.maven.mimir:extension3`) and runs with `-Duser.home=<sandbox>` hangs for 60 seconds and then fails:
+
+[source]
+----
+[ERROR] Error enabling Mimir: java.io.IOException: Failed to start daemon in time PT1M;
+        check daemon logs in <sandbox>/.mimir/daemon-0.12.0.log
+----
+
+This is what happens to every forked Maven integration test in `core/maven-4.0.x` and `core/3.x/its-3` while maven-tools injects its transient `.mvn/extensions.xml` into the component root.
+Maven discovers `.mvn/` by walking up from its start directory, so a fork started in `its/core-it-suite/target/test-classes/<id>/` loads the extension, while `org.apache.maven.it.Verifier` gives that fork `-Duser.home=<target>/user-home` as a JVM argument.
+
+== How to run it
+
+[source,bash]
+----
+# the failure (expected: exit 0, "reproduced", ~60 s)
+./reproduce.sh -w /tmp/mr-bad
+
+# the same setup with the candidate fix (expected: exit 0, build SUCCESS, ~3 s)
+./reproduce.sh -w /tmp/mr-fix -f
+
+# any other Mimir version, e.g. the one the build log recommends
+./reproduce.sh -v 0.13.0 -w /tmp/mr-0130
+----
+
+Options are described in the script header (`./reproduce.sh -h`).
+The script exits `0` when it observed what it expected and `9` otherwise, so it is usable as a regression check.
+
+[IMPORTANT]
+====
+Keep `-w` short.
+With `-f` the daemon binds a unix domain socket at `<workdir>/userhome/.mimir/mimir-socket`, and macOS caps `sockaddr_un` paths at 104 bytes.
+A long workdir then fails with `java.net.SocketException: Unix domain path too long`, which is a different bug and would mask the one under test.
+The script warns when the path is too long.
+====
+
+== What it shows
+
+The daemon is a *separate JVM*, and the client starts it with
+
+[source,java]
+----
+// DaemonNodeFactory#startDaemon
+command.add(java);
+if (cfg.passOnBasedir()) {              // default: false
+    command.add("-Dmimir.basedir=" + basedir);
+}
+command.add("-jar");
+command.add(cfg.daemonJar().toString());
+----
+
+`MAVEN_OPTS` is not inherited, `-Duser.home` is not passed on, and `passOnBasedir` defaults to `false`.
+So the daemon resolves its own basedir from *its own* `user.home`, which is the real home, while the client waits for a socket under the sandbox home.
+The run without `-f` prints exactly that from the daemon log the extension dumps:
+
+[source]
+----
+[main] INFO ... Daemon - Mimir Daemon 0.12.0 started
+[main] INFO ... Daemon -   Basedir: /Users/<user>/.mimir        <1>
+[main] INFO ... Daemon -   Socket:  /Users/<user>/.mimir/mimir-socket
+[ERROR] Error enabling Mimir: ... Failed to start daemon in time PT1M;
+        check daemon logs in <sandbox>/.mimir/daemon-0.12.0.log  <2>
+----
+<1> the daemon, using the real home
+<2> the client, waiting on the sandbox home -- two different basedirs
+
+If a Mimir daemon is already running in the real home -- which is the normal state on the build host, because the outer build started one -- the spawned daemon does not even get that far.
+It dies after about a second with
+
+[source]
+----
+java.io.IOException: Failed to gain exclusive access to storage: /Users/<user>/.mimir/locks/daemon
+----
+
+and the client still waits the remaining 59 seconds, because `waitForSocket()` polls only for the socket file and never checks whether the process it just started is still alive.
+
+With `-f` (`-Dmimir.daemon.passOnBasedir=true`) the daemon gets `-Dmimir.basedir=<sandbox>/.mimir`, binds the socket the client is waiting for, and the build succeeds in about three seconds.
+
+== Measured here
+
+[cols="3,1,1,4"]
+|===
+|Run |Exit |Time |Daemon basedir
+
+|`extension3` 0.12.0, sandbox home
+|1
+|63 s
+|real home -- mismatch
+
+|`extension3` 0.13.0, sandbox home
+|1
+|63 s
+|real home -- mismatch, unchanged
+
+|0.12.0 + `passOnBasedir=true`
+|0
+|3 s
+|sandbox home -- match
+
+|0.12.0, sandbox home, real daemon running
+|1
+|61 s
+|daemon exits after ~1 s on the lock; client still waits 60 s
+|===
+
+Environment: macOS 27.2 (Darwin 27.2.0), Apache Maven 3.10.3, Temurin 25.0.5.
+
+== The analysis write-up
+
+`queue-entry/mimir-daemon-pt1m-in-sandboxed-user-home-2027-01-01.adoc` is the updated
+maven-bugfixing queue entry, carrying the full analysis, the refuted hypotheses
+and the recommendation.
+It is a drop-in replacement for the file of the same name in
+`~/wrk/maven/maven-bugfixing/queue/`:
+
+[source,bash]
+----
+cp queue-entry/mimir-daemon-pt1m-in-sandboxed-user-home-2027-01-01.adoc \
+   ~/wrk/maven/maven-bugfixing/queue/
+----
+
+It lives here rather than there because this analysis ran in a worktree-isolated
+session that may not write outside its own worktree.
+
+== What the supported setup looks like
+
+Maven's own `core/maven-4.0.x` has a `mimir` profile in `its/core-it-suite/pom.xml` that writes `${preparedUserHome}/.mimir/session.properties` before the ITs run:
+
+[source,properties]
+----
+# we change user.home in IT, so we want this interpolated
+mimir.daemon.basedir=${user.home}/.mimir
+# outer build already did this
+mimir.daemon.autoupdate=false
+# outer build already did this
+mimir.daemon.autostart=false
+----
+
+That pins the sandbox's Mimir to the *outer* basedir and forbids it from starting a daemon of its own.
+maven-tools never activates that profile, so none of it applies to the forks it poisons through `.mvn/extensions.xml`.
