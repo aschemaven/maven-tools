@@ -35,7 +35,8 @@ set -eu -o pipefail
 #   NIGHTLY_PLIST    launchd job that fires the nightly, read for its hour
 #   IDLE_MIN_SECONDS minimum HID idle before a controller builds (default 600)
 #   COMPAT_SYNC      auto (default; sync only real repo trees) | false
-#   MATRIX_GOALS     goals per cell (default "-Prun-its clean verify")
+#   MATRIX_GOALS     goals per cell. NOT defaulted here on purpose -- see the
+#                    export below; run-compat-matrix owns the default.
 #   COMPAT_ROW_BUDGET   max components a single round rebuilds (default 12)
 #   COMPAT_REFRESH_ROWS max components rule (c) refreshes when nothing
 #                       changed (default 6; 0 disables rule (c))
@@ -53,7 +54,20 @@ source "${dir}/common-functions.sh"
 : "${NIGHTLY_PLIST:=${HOME}/Library/LaunchAgents/net.aschemann.jqa-nightly.plist}"
 : "${IDLE_MIN_SECONDS:=600}"
 : "${COMPAT_SYNC:=auto}"
-: "${MATRIX_GOALS:=-Prun-its clean verify}"
+# MATRIX_GOALS is deliberately NOT defaulted here. It used to be, to
+# "-Prun-its clean verify" -- the same string run-compat-matrix had before it
+# gained -Dspotless.apply.skip=true, and without it. Because compat-tick
+# exports the value, that stale copy WON, so every scheduled round rewrote the
+# sources it was built to measure: maven-parent binds spotless:apply (not
+# check) whenever env.CI is unset. The repo already records what that costs --
+# run-jqa-cycle passes the flag because "we must not rewrite the sources we
+# exist to observe", and both it and jqa-nightly name the 2026-10-27 case
+# where spotless:3.10.2:apply reformatted a line in doxia/sitetools. A dirtied
+# checkout is also a plausible reading of var/sync-incomplete.
+#
+# Two defaults for one setting is how they drifted, so now there is one.
+# Exporting an unset variable is a no-op for the child, which then applies
+# run-compat-matrix's own default.
 # A round must be able to FINISH. Until 2027-01-01 it could not: the change set
 # was the whole table (see the fingerprint note at the state commit below), and
 # at the measured cell cost -- core/build-cache alone took 1732s on 2027-01-01,
