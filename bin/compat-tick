@@ -110,6 +110,50 @@ vars_state="${state_dir}/tick-variants.tsv"
 done_log="${state_dir}/tick-done.tsv"
 export MATRIX_DONE_LOG="${done_log}"
 
+# --- single instance ------------------------------------------------------
+# compat-tick had no lock of its own. run-compat-matrix's lock stops two
+# MATRIX runs overlapping, but nothing stopped two TICKS, and the tick owns
+# state the matrix knows nothing about.
+#
+# That is not theoretical. launchd fires this every 3600 s while a round
+# routinely runs for hours, so the next tick starts, finds the matrix busy,
+# declines -- and the decline path does
+#     rm -f "${current_heads}" "${current_vars}"
+# to leave the change set pending. Those paths are fixed, not per-process, so
+# it deletes the state the STILL-RUNNING tick is going to commit. Measured
+# 2027-01-01: a round that built 9 cells across two rules then failed with
+#     mv: rename .../var/tick-variants.current to .../var/tick-variants.tsv:
+#     No such file or directory
+# and var/tick-variants.tsv stayed at its 2026-10-07 value -- which is the
+# very thing the fingerprint-on-every-round change was supposed to fix. The
+# hourly decline had been quietly undoing it.
+#
+# A second tick has nothing useful to do while the first one holds the state,
+# so exit 0 rather than failing: launchd would otherwise record a failed job
+# every hour of every long round. Same mkdir test-and-set and stale-pid
+# recovery as run-compat-matrix and jqa-nightly.
+tick_lock="${root}/.compat-tick.lock"
+if ! mkdir "${tick_lock}" 2>/dev/null; then
+  _tl_pid=$(cat "${tick_lock}/pid" 2>/dev/null || echo "")
+  if [[ -n "${_tl_pid}" ]] && kill -0 "${_tl_pid}" 2>/dev/null; then
+    echo "compat-tick: another tick is running (pid ${_tl_pid}); exiting"
+    exit 0
+  fi
+  echo "compat-tick: clearing stale ${tick_lock} (pid '${_tl_pid:-none}' is gone)" >&2
+  rm -rf "${tick_lock}"
+  mkdir "${tick_lock}" 2>/dev/null || { echo "compat-tick: cannot acquire ${tick_lock}; exiting" >&2; exit 0; }
+  unset _tl_pid
+fi
+echo "$$" > "${tick_lock}/pid"
+release_tick_lock() {
+  [[ -f "${tick_lock}/pid" ]] || return 0
+  [[ "$(cat "${tick_lock}/pid" 2>/dev/null)" == "$$" ]] || return 0
+  rm -rf "${tick_lock}"
+}
+trap release_tick_lock EXIT
+trap 'release_tick_lock; exit 143' TERM
+trap 'release_tick_lock; exit 130' INT
+
 host=$(hostname -s 2>/dev/null || hostname || echo unknown)
 
 # All declared variants / all resolved projects (space-separated).
