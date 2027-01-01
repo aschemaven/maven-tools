@@ -199,8 +199,29 @@ if [[ -r "${mx}" ]]; then
   # SUMMARIES, though, not measurements, so on a cell the matrix has not
   # reached it counts mails; field 7 is what says which of the two it is.
   # A 3-column snapshot from before this change is read as streak 1.
-  awk -F'\t' -v snap="${snap}" -v tsmap="${tsmap}" '
+  #
+  # Rows are filtered against the repo manifest. A cell file outlives the
+  # project it measured -- nothing deletes it when a component leaves the
+  # manifest, and no run can ever refresh it -- so without this the mail keeps
+  # reporting rows that cannot change. On 2027-01-01 there were 21 such rows
+  # carrying 25 red cells, a third of all the red in the table, among them two
+  # of the five rows red across the full width; they came from an October A/B
+  # measurement that had written cells under its own ab-a/ and ab-b/ prefixes.
+  # compat-render and compat-progress both filter this way already; this was
+  # the last reader that did not, so a future orphan would have reappeared
+  # here alone.
+  #
+  # _4x/ is kept: the Deliverable 3 worktree namespace has no manifest entry
+  # by design. With no project.list readable nothing is filtered, so a
+  # render-only host is unaffected.
+  awk -F'\t' -v snap="${snap}" -v tsmap="${tsmap}" -v plist="${root}/${MAVEN_PROJECTS_DIR:-maven}/.repo/project.list" '
     BEGIN {
+      while ((getline line < plist) > 0) {
+        if (line ~ /^[[:space:]]*(#|$)/) continue
+        split(line, f, /[[:space:]]+/)
+        if (f[1] != "") { live[f[1]] = 1; havelist = 1 }
+      }
+      close(plist)
       while ((getline line < snap) > 0) {
         n = split(line, f, "\t")
         if (n >= 3) { k = f[1] "\t" f[2]; old[k] = f[3]; st[k] = (n >= 4 && f[4] > 0 ? f[4] : 1) }
@@ -211,12 +232,18 @@ if [[ -r "${mx}" ]]; then
       }
     }
     {
+      if (havelist && !($1 in live) && $1 !~ /^_4x\//) { dropped++; next }
       k = $1 "\t" $2
       if (k in old) {
         if (old[k] == $3) { sk = st[k] + 1; ch = 0 } else { sk = 1; ch = 1 }
         pv = old[k]
       } else { sk = 1; ch = 0; pv = "-" }
       printf "%s\t%s\t%s\t%d\t%d\t%s\t%s\n", $1, $2, $3, sk, ch, pv, (k in meas ? meas[k] : "-")
+    }
+    END {
+      if (dropped)
+        printf "nightly-summary: %d orphaned cell row(s) hidden (no checkout)\n", \
+               dropped > "/dev/stderr"
     }
   ' "${cur}" > "${cells}.$$" 2>/dev/null || true
   mkdir -p "${state_dir}" && mv -f "${cells}.$$" "${cells}" 2>/dev/null || true
