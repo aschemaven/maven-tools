@@ -1,0 +1,65 @@
+# Dependabot keeps the three manifests in this repo current, so a new version
+# arrives as a pull request instead of being noticed months later.
+#
+# Grouping follows the merge policy we already use: minor and patch updates
+# come as ONE grouped pull request per ecosystem, which can be rebase-merged
+# on green CI without reading it; majors arrive individually, because those
+# are the ones that need a look. GitHub Actions majors are grouped with the
+# rest deliberately -- an action major is routine here, a library major is not.
+#
+# WHAT THIS DOES NOT COVER, and it is the part that actually bites the matrix:
+# the tool versions the harness pins as shell defaults --
+#   MIMIR_VERSION      bin/common-functions.sh   (0.12.0; builds log "please
+#                                                 upgrade to 0.13.0")
+#   DEVELOCITY_VERSION bin/common-functions.sh   (2.6.0)
+#   JQA_VERSION        bin/run-jqa, bin/scan-jdk (2.9.0, while pom.xml already
+#                                                 says 2.9.1)
+# Dependabot cannot see a version inside a bash parameter expansion. Those
+# need a drift check of their own that asks Maven Central and reports in the
+# nightly mail, in the spirit of bin/compat-drift.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build"
+    groups:
+      maven-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "docs"
+    groups:
+      antora-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
