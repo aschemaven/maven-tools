@@ -1,0 +1,178 @@
+#!/bin/bash
+
+set -eu -o pipefail
+
+# compat-retry - re-measure exactly the red cells of the compatibility matrix.
+#
+# SYNOPSIS
+#   bin/compat-retry [-n] [-s <status>[,<status>...]]
+#                    [-p <project>[,<project>...]] [<variant> ...]
+#
+# DESCRIPTION
+#   A red cell is a cell that HAS a result and the result is bad. Rebuilding it
+#   needs no search and no schedule: the cell file names the project, its
+#   directory names the variant. This script collects those pairs and hands
+#   each variant its own project list to run-compat-matrix.
+#
+#   VARIANTS x PROJECTS is a rectangle, so ONE invocation cannot express a
+#   sparse set of cells -- six red rows in one column and one in another would
+#   come out as 6x2 cells, half of them green ones rebuilt for nothing.
+#   Grouping by variant and invoking once per variant does express it exactly:
+#   on 2027-01-01 that was 48 cells rather than the 132 of the 22x6 rectangle.
+#
+#   This is a MEASUREMENT, not a round. compat-tick drives the matrix by
+#   change detection and owns its baseline state in var/compat-tick/; this
+#   script deliberately exports no MATRIX_DONE_LOG, so the cells are refreshed
+#   and the tick baseline is left exactly as it was. Run it as often as you
+#   like; it cannot make a tick think it has seen a commit it has not built.
+#
+#   Cells with no result at all ("none" in the table) are NOT red and are not
+#   touched here -- they are what the tick's own oldest-first ordering exists
+#   for. Use -s to ask for something else.
+#
+# OPTIONS
+#   -n            Dry run: print the plan, build nothing.
+#   -s <list>     Comma-separated cell statuses to re-measure.
+#                 Default: fail,warn,timeout.
+#   -p <list>     Comma-separated project paths. Restricts the plan to these
+#                 rows, across whatever columns of them are red. This is the
+#                 axis a variant argument cannot express: a row is red in six
+#                 columns and a staged rollout wants that row first, not a
+#                 whole column of unrelated components.
+#   <variant>...  Restrict to these variants. Default: every variant that has
+#                 a matching cell.
+#
+# ENVIRONMENT
+#   Everything run-compat-matrix understands is passed through, MATRIX_GOALS
+#   and MATRIX_CELL_TIMEOUT included. run-compat-matrix holds the matrix lock
+#   itself, so this cooperates with a running tick rather than colliding with
+#   it -- a variant whose turn comes while a round is active is reported as
+#   skipped instead of being built twice.
+#
+# EXIT STATUS
+#   0   every selected variant was attempted (or nothing was red)
+#   75  at least one variant yielded (nightly running, or stop requested)
+
+dry_run=false
+statuses="fail,warn,timeout"
+only_projects=""
+while getopts ":ns:p:" opt; do
+  case "${opt}" in
+    n) dry_run=true ;;
+    s) statuses="${OPTARG}" ;;
+    p) only_projects="${OPTARG//,/ }" ;;
+    *) echo "compat-retry: unknown option -${OPTARG}" >&2; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+dir=$(dirname "${0}")
+source "${dir}/common-functions.sh"
+
+# Only rows that still have a checkout. A cell file outlives the project it
+# measured -- nothing deletes it when a component leaves the manifest -- and
+# such a row can never be rebuilt, so asking for it would spend the run on a
+# "project directory not found" per variant. Same rule as compat-render.
+plist="${root}/${MAVEN_PROJECTS_DIR}/.repo/project.list"
+
+# Status alternation for grep. Built from ${statuses} rather than interpolated
+# raw so a typo fails here and not as a silent no-match.
+alt=""
+for s in ${statuses//,/ }; do
+  [[ "${s}" =~ ^[a-z]+$ ]] || { echo "compat-retry: bad status '${s}'" >&2; exit 2; }
+  alt="${alt:+${alt}|}${s}"
+done
+[[ -n "${alt}" ]] || { echo "compat-retry: -s needs at least one status" >&2; exit 2; }
+
+# Which variants to look at.
+if [[ $# -gt 0 ]]; then
+  want_variants="$*"
+else
+  want_variants="$(read_project_list_file "${root}/variants.txt")"
+fi
+
+# Collect "<variant> <project>" pairs. One find per variant; the cell tree is
+# nested (plugins/core/surefire.json), so a glob will not do.
+raw_file=$(mktemp)
+plan_file=$(mktemp)
+trap 'rm -f "${raw_file}" "${plan_file}"' EXIT
+
+for variant in ${want_variants}; do
+  variant_exists "${variant}" || { echo "compat-retry: no such variant '${variant}'" >&2; continue; }
+  cells="$(variant_root "${variant}")/cells"
+  [[ -d "${cells}" ]] || continue
+  find "${cells}" -name '*.json' -type f -print0 2>/dev/null \
+    | xargs -0 grep -lE "\"status\": \"(${alt})\"" 2>/dev/null \
+    | sed -e "s|^${cells}/||" -e 's|\.json$||' -e "s|^|${variant}\t|" \
+    >> "${raw_file}"
+done
+
+# Restrict to the requested rows. Applied to the collected pairs rather than
+# to the find, so a project that is named but nowhere red is reported as such
+# instead of silently yielding an empty plan.
+if [[ -n "${only_projects}" ]]; then
+  want_file=$(mktemp)
+  printf '%s\n' ${only_projects} > "${want_file}"
+  awk -F'\t' -v wantf="${want_file}" '
+    FILENAME == wantf { want[$1] = 1; seen[$1] = 0; next }
+    ($2 in want) { seen[$2] = 1; print }
+    END {
+      for (p in want)
+        if (!seen[p]) printf "compat-retry: %s has no red cell, nothing to do for it\n", p > "/dev/stderr"
+    }
+  ' "${want_file}" "${raw_file}" > "${raw_file}.sel"
+  mv -f "${raw_file}.sel" "${raw_file}"
+  rm -f "${want_file}"
+  if [[ ! -s "${raw_file}" ]]; then
+    echo "compat-retry: none of the requested project(s) is red -- nothing to do"
+    exit 0
+  fi
+fi
+
+# Drop cells whose project has no checkout, keyed on FILENAME rather than
+# NR==FNR: an empty project.list would make NR==FNR true for the data file
+# too and filter everything away.
+if [[ -s "${plist}" ]]; then
+  awk -F'\t' -v plist="${plist}" '
+    FILENAME == plist { if ($0 !~ /^[[:space:]]*(#|$)/) live[$1] = 1; next }
+    { if (($2 in live) || $2 ~ /^_4x\//) print; else dropped++ }
+    END {
+      if (dropped)
+        printf "compat-retry: %d red cell(s) have no checkout, skipped\n", dropped > "/dev/stderr"
+    }
+  ' "${plist}" "${raw_file}" | sort > "${plan_file}"
+else
+  sort "${raw_file}" > "${plan_file}"
+fi
+
+if [[ ! -s "${plan_file}" ]]; then
+  echo "compat-retry: no cell matches status {${statuses}} -- nothing to do"
+  exit 0
+fi
+
+echo "compat-retry: re-measuring $(wc -l < "${plan_file}" | tr -d ' ') cell(s) with status {${statuses}}"
+awk -F'\t' '{ n[$1]++; p[$1] = p[$1] " " $2 } END { for (v in n) printf "  %-8s %2d  %s\n", v, n[v], substr(p[v], 2) }' \
+  "${plan_file}" | sort
+
+"${dry_run}" && exit 0
+
+# One invocation per variant. Sequential on purpose: run-compat-matrix
+# parallelises rows within a run, and two of them at once is what the matrix
+# lock exists to prevent.
+overall_rc=0
+while read -r variant projects; do
+  echo
+  echo "=== compat-retry: ${variant} ==="
+  rc=0
+  VARIANTS="${variant}" PROJECTS="${projects}" "${dir}/run-compat-matrix" || rc=$?
+  if [[ "${rc}" -eq 75 ]]; then
+    echo "compat-retry: ${variant} yielded; remaining cells stay red for now" >&2
+    overall_rc=75
+  elif [[ "${rc}" -ne 0 ]]; then
+    echo "compat-retry: ${variant} failed with rc=${rc}" >&2
+    [[ "${overall_rc}" -eq 0 ]] && overall_rc="${rc}"
+  fi
+done < <(awk -F'\t' '{ p[$1] = p[$1] " " $2 } END { for (v in p) print v "\t" substr(p[v], 2) }' "${plan_file}" | sort)
+
+"${dir}/compat-render" >/dev/null 2>&1 || echo "compat-retry: compat-render failed" >&2
+exit "${overall_rc}"
