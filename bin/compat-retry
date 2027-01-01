@@ -51,6 +51,7 @@ set -eu -o pipefail
 #
 # EXIT STATUS
 #   0   every selected variant was attempted (or nothing was red)
+#   69  the matrix lock is held, so nothing was measured (EX_UNAVAILABLE)
 #   75  at least one variant yielded (nightly running, or stop requested)
 
 dry_run=false
@@ -156,6 +157,20 @@ awk -F'\t' '{ n[$1]++; p[$1] = p[$1] " " $2 } END { for (v in n) printf "  %-8s 
 
 "${dry_run}" && exit 0
 
+# Refuse rather than no-op. run-compat-matrix exits 0 when the lock is held,
+# which is right for a scheduled tick -- it will come round again -- but wrong
+# for a hand-run: every variant would report success and measure nothing. That
+# exact trap is recorded in phase-a-idle-capacity.sh, where a silently skipped
+# run would have lost a validated fix. Checked once up front; the lock can
+# still be taken between variants, which the per-variant check below reports.
+lock="${root}/.compat-matrix.lock"
+lock_pid=$(cat "${lock}/pid" 2>/dev/null || echo "")
+if [[ -n "${lock_pid}" ]] && kill -0 "${lock_pid}" 2>/dev/null; then
+  echo "compat-retry: a matrix run is active (pid ${lock_pid}); nothing measured" >&2
+  echo "compat-retry: wait for it, or stop it with .compat-matrix.stop" >&2
+  exit 69
+fi
+
 # One invocation per variant. Sequential on purpose: run-compat-matrix
 # parallelises rows within a run, and two of them at once is what the matrix
 # lock exists to prevent.
@@ -164,7 +179,24 @@ while read -r variant projects; do
   echo
   echo "=== compat-retry: ${variant} ==="
   rc=0
+  before=$(date -u +%s)
   VARIANTS="${variant}" PROJECTS="${projects}" "${dir}/run-compat-matrix" || rc=$?
+  # A run that took no lock wrote no cell. Detect it from the data rather than
+  # from rc, which is 0 in both the "done" and the "declined" case.
+  if [[ "${rc}" -eq 0 ]]; then
+    fresh=0
+    for pr in ${projects}; do
+      cf="$(variant_root "${variant}")/cells/${pr}.json"
+      [[ -f "${cf}" ]] || continue
+      if [[ $(date -u -r "${cf}" +%s 2>/dev/null || echo 0) -ge "${before}" ]]; then
+        fresh=$((fresh + 1))
+      fi
+    done
+    if [[ "${fresh}" -eq 0 ]]; then
+      echo "compat-retry: ${variant} wrote no cell -- the matrix lock was taken meanwhile" >&2
+      overall_rc=69
+    fi
+  fi
   if [[ "${rc}" -eq 75 ]]; then
     echo "compat-retry: ${variant} yielded; remaining cells stay red for now" >&2
     overall_rc=75
