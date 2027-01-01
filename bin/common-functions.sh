@@ -201,6 +201,33 @@ get_project_jdk() {
   echo "${major}"
 }
 
+# The JDK major a build of <project> under <variant> ACTUALLY uses: the
+# per-project override when the project is listed in jdk21-projects.txt,
+# otherwise the variant's own column from variants.txt.
+#
+# This exists because the two were reported separately and drifted. The
+# override wins over the variant JDK where JAVA_HOME is exported (see the
+# proj_javahome line in exec_mvn), but both the console label and the matrix
+# cell's "jdk" field read variant_jdk directly -- so the first build of
+# misc/dist-tool on JDK 25 passed its RequireJavaVersion [25,) rule and was
+# recorded as "jdk": "21". A cell whose provenance contradicts its own result
+# is worse than no cell: it is the shape of bug that cost us the 33 phantom
+# cells of 2026-10-24 and the stale its-3 greens. One helper, both callers.
+effective_jdk() {
+  local project="$1" variant="${2:-}" p
+  for p in ${JDK21_PROJECTS:-}; do
+    if [[ "${p}" == "${project}" ]]; then
+      get_project_jdk "${project}"
+      return
+    fi
+  done
+  if [[ -n "${variant}" ]]; then
+    variant_jdk "${variant}"
+  else
+    echo ""
+  fi
+}
+
 # Look up per-project extra Maven CLI arguments from extra-mvn-args.txt.
 # Format per line: "<project> <arg1> [<arg2> ...]". Returns the rest of
 # the line (everything after the project name) or an empty string.
@@ -988,7 +1015,7 @@ exec_mvn() {
       goals=${goals//-Prun-its/-P?run-its}
     fi
     mvn_info="variant ${variant} (Maven ${v_mvn_version})"
-    [[ -n "${v_javahome}" ]] && mvn_info="${mvn_info}, JDK $(variant_jdk "${variant}")"
+    [[ -n "${v_javahome}" ]] && mvn_info="${mvn_info}, JDK $(effective_jdk "${project}" "${variant}")"
   elif test -r "${project_dir}/mvnw"; then
     mvn="./mvnw"
     mvn_info="with wrapper"

@@ -433,7 +433,7 @@ build_component_row() {
       --arg status "${result}" \
       --arg time "${btime}" \
       --arg mvn "$(variant_version "${variant}")" \
-      --arg jdk "$(variant_jdk "${variant}")" \
+      --arg jdk "$(effective_jdk "${project}" "${variant}")" \
       --arg head "${head_commit}" \
       --arg host "${host}" \
       --arg ts "${ts}" \
