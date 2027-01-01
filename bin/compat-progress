@@ -213,6 +213,39 @@ if [[ "${regressed_n}" -gt 0 ]]; then
   printf '\n'
 fi
 
+# How fresh the table is. A green cell is only as trustworthy as its
+# measurement date: the regression the sweep exists to catch hides in a cell
+# that is green, quiet and months old. Printing the distribution makes the
+# sweep's progress visible instead of something to take on trust.
+#
+# Cutoffs are computed here and compared as strings. ISO-8601 dates sort
+# lexicographically, so "2026-12-20" <= "2026-12-25" is the same answer as the
+# arithmetic -- and awk's mktime() is a gawk extension that neither godecane
+# nor godestorm has (both ship BWK awk and answer "calling undefined
+# function mktime"), so doing the arithmetic in awk would simply abort.
+cut7=$(date -u -v-7d +%F 2>/dev/null || date -u -d '7 days ago' +%F 2>/dev/null || echo "")
+cut30=$(date -u -v-30d +%F 2>/dev/null || date -u -d '30 days ago' +%F 2>/dev/null || echo "")
+
+printf 'COVERAGE (a green cell is only as good as its date)\n'
+awk -F'\t' -v c7="${cut7}" -v c30="${cut30}" '
+  $3 == "excluded" { next }
+  {
+    measurable++
+    if ($7 == "" || $7 == "-") { never++; next }
+    dated++
+    if (oldest == "" || $7 < oldest) oldest = $7
+    if (c7  != "" && $7 >= c7)  w++
+    if (c30 != "" && $7 >= c30) m++; else if (c30 != "") old30++
+  }
+  END {
+    printf "  %d measurable cell(s); %d never measured\n", measurable + 0, never + 0
+    if (c7  != "") printf "  measured within  7 days: %d\n", w + 0
+    if (c30 != "") printf "  measured within 30 days: %d\n", m + 0
+    if (c30 != "") printf "  older than      30 days: %d\n", old30 + 0
+    if (oldest != "") printf "  oldest measurement: %s\n", oldest
+  }' "${out}"
+printf '\n'
+
 printf 'STILL RED (longest-standing first)\n'
 awk -F'\t' '$3 == "fail" || $3 == "warn" || $3 == "timeout" {
               printf "%09d\t  %-50s %-8s %-8s streak=%s  last measured %s\n", \
