@@ -6,8 +6,6 @@ if [[ "${ACTIONS_RUNNER_DEBUG:-}" == "true" ]]; then
   set -vx
 fi
 
-: "${JQA_VERSION:=2.9.0}"
-
 # run-jqa - Execute jQAssistant Maven Plugin commands with custom configurations and options.
 #
 # SYNOPSIS

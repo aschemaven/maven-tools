@@ -7,12 +7,62 @@
     <version>0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
+    <!--
+      These three versions are the ones the SHELL harness uses: bin/run-jqa and
+      bin/scan-jdk invoke jQAssistant, and bin/common-functions.sh injects the
+      mimir and Develocity extensions into each component's generated
+      .mvn/extensions.xml.
+
+      They are declared here, as real coordinates with the version in a
+      property, for one reason: Dependabot cannot see a version that lives
+      inside a bash parameter expansion. It does follow Maven properties, so
+      declaring them makes each one a dependency that gets a pull request when
+      it moves. The scripts read the value back out with pom_property(), and
+      the matching environment variable still overrides it.
+
+      Keep the <dependencies> entries below even though nothing compiles
+      against them. They are what makes the coordinates real, rather than a
+      version string sitting in a comment.
+    -->
+    <properties>
+        <!-- bin/common-functions.sh, injected build extension (MIMIR_VERSION) -->
+        <mimir.version>0.12.0</mimir.version>
+        <!-- bin/common-functions.sh, injected build extension (DEVELOCITY_VERSION) -->
+        <develocity.version>2.6.0</develocity.version>
+        <!--
+          bin/run-jqa and bin/scan-jdk (JQA_VERSION).
+
+          2.9.0 and not 2.9.1 on purpose: 2.9.0 is what the harness actually
+          runs, and this file used to say 2.9.1 while the scripts said 2.9.0.
+          Unify on the version in use rather than quietly upgrading the tool
+          that writes the published store: bin/jqa-serve ties a jQAssistant
+          version to a specific embedded Neo4j. Dependabot will offer the bump
+          as a pull request, which is the right place to decide it.
+        -->
+        <jqassistant.version>2.9.0</jqassistant.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>eu.maveniverse.maven.mimir</groupId>
+            <artifactId>extension3</artifactId>
+            <version>${mimir.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.gradle</groupId>
+            <artifactId>develocity-maven-extension</artifactId>
+            <version>${develocity.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
     <build>
         <plugins>
             <plugin>
                 <groupId>com.buschmais.jqassistant</groupId>
                 <artifactId>jqassistant-maven-plugin</artifactId>
-                <version>2.9.1</version> <!-- Adjust to the latest version -->
+                <version>${jqassistant.version}</version>
                 <executions>
                     <execution>
                         <phase>verify</phase>

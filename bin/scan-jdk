@@ -43,7 +43,6 @@ source "${dir}/common-functions.sh"
 
 : "${JQA_SCAN_JDK_MAJOR:=17}"
 : "${JQA_SCAN_JDK_VENDOR:=tem}"
-: "${JQA_VERSION:=2.9.0}"
 
 jdk_home="$(find_java_home "${JQA_SCAN_JDK_MAJOR}" "${JQA_SCAN_JDK_VENDOR}")"
 if [[ -z "${jdk_home}" || ! -x "${jdk_home}/bin/jimage" ]]; then
