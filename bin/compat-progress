@@ -1,0 +1,228 @@
+#!/bin/bash
+
+set -eu -o pipefail
+
+# compat-progress - snapshot the matrix and report what moved since last time.
+#
+# SYNOPSIS
+#     compat-progress [--advance] [--tsv <file>]
+#
+# DESCRIPTION
+#     Writes the current state of every (project, variant) cell in the same
+#     seven-column format bin/nightly-summary-html renders:
+#
+#       project <TAB> variant <TAB> state <TAB> streak <TAB> changed <TAB> prev <TAB> when
+#
+#     and prints a plain-text report of the transitions to stdout.
+#
+#     This is the compat-tick counterpart of bin/nightly-summary. It
+#     deliberately keeps its OWN snapshot (var/tick-cells.tsv) instead of
+#     reading or writing var/nightly-summary-cells.tsv: that file belongs to
+#     the nightly, its streaks count nightly MAILS, and advancing it from here
+#     would make the two disagree about how long a cell has been failing.
+#
+#     "streak" therefore counts consecutive compat-tick reports, not nights.
+#     A round that changes nothing sends no mail, so the streak stays a count
+#     of reports in which the cell was still broken.
+#
+# OPTIONS
+#     --advance     Replace the snapshot, so the NEXT run compares against
+#                   this state. Without it nothing is written and the run is
+#                   a dry read -- which is what you want when inspecting by
+#                   hand, because a stray run must not consume a transition
+#                   the mail has not reported yet.
+#     --tsv <file>  Also write the seven-column table here, for
+#                   nightly-summary-html to render.
+#
+# EXIT STATUS
+#     0  report written (whether or not anything moved)
+#     1  no cells on disk at all
+
+advance=false
+tsv_out=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --advance) advance=true; shift ;;
+    --tsv) tsv_out="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '5,40p' "${0}"; exit 0 ;;
+    *) echo "compat-progress: unknown argument '$1'" >&2; exit 2 ;;
+  esac
+done
+
+dir=$(dirname "${0}")
+source "${dir}/common-functions.sh"
+
+snapshot="${root}/var/tick-cells.tsv"
+plist="${root}/${MAVEN_PROJECTS_DIR}/.repo/project.list"
+
+projects=$(read_project_list_file "${plist}")
+variants=$(read_project_list_file "${root}/variants.txt")
+[[ -n "${projects}" && -n "${variants}" ]] || { echo "compat-progress: no projects or no variants" >&2; exit 1; }
+
+# One pass over every cell file. Per cell we need status and ts, so grep both
+# keys at once and pivot by path -- ~750 files, and a jq per file would be ~750
+# processes on something that runs after every round.
+raw=$(mktemp) || exit 1
+cur=$(mktemp) || { rm -f "${raw}"; exit 1; }
+out=$(mktemp) || { rm -f "${raw}" "${cur}"; exit 1; }
+trap 'rm -f "${raw}" "${cur}" "${out}" "${root}/var/.compat-progress-nonbuildable.$$"' EXIT
+
+find "${root}"/variants/*/cells -name '*.json' -type f -print0 2>/dev/null \
+  | xargs -0 grep -HE '"(status|ts)":' 2>/dev/null > "${raw}" || true
+
+# path:  "status": "ok"   ->   variant <TAB> project <TAB> state <TAB> date
+awk -v rootdir="${root}/" '
+  {
+    line = $0
+    p = index(line, ".json:")
+    if (p == 0) next
+    path = substr(line, 1, p + 4)
+    rest = substr(line, p + 6)
+    sub("^" rootdir "variants/", "", path)
+    v = path; sub("/cells/.*$", "", v)
+    proj = path; sub("^[^/]+/cells/", "", proj); sub("\\.json$", "", proj)
+    if (rest ~ /"status":/) { s = rest; gsub(/.*"status": *"/, "", s); gsub(/".*/, "", s); st[v SUBSEP proj] = s }
+    if (rest ~ /"ts":/)     { t = rest; gsub(/.*"ts": *"/, "", t); gsub(/T.*/, "", t); when[v SUBSEP proj] = t }
+  }
+  END {
+    for (k in st) {
+      split(k, a, SUBSEP)
+      printf "%s\t%s\t%s\t%s\n", a[1], a[2], st[k], (k in when ? when[k] : "")
+    }
+  }
+' "${raw}" | sort > "${cur}"
+
+# Enumerate the full matrix in ONE awk pass, so a cell that has never been
+# measured shows as "none" and one the project is not run against shows as
+# "excluded" -- the same two states the nightly table distinguishes.
+#
+# One pass and not a lookup per cell: 116 projects x 12 variants is 1392 cells,
+# and an awk per cell to read the measured state plus another for the previous
+# one is ~2800 processes for a report that runs after every round. The
+# restriction list is read here too rather than by calling
+# project_allows_variant in a shell loop, which would be another 1392.
+#
+# Files are distinguished by FILENAME and not by NR==FNR: any of them can
+# legitimately be empty -- there is no snapshot on the first run -- and the
+# NR==FNR trick then treats the next file as the first.
+# Components that can never produce a cell: no pom.xml (exec_mvn declines, and
+# run-compat-matrix removes any cell and skips the row) or listed in
+# exclude-projects.txt. Without this they sit in the table as "none" for ever
+# and read as pending work -- on 2027-01-01 that was 9 of 125 rows, 54 of the
+# 60 "none" cells. They are reported as "excluded", which is what they are.
+#
+# A shell loop and not awk, because the pom.xml test is a filesystem question:
+# 125 iterations of a bash builtin, no subprocess each.
+nonbuildable="${root}/var/.compat-progress-nonbuildable.$$"
+: > "${nonbuildable}"
+excluded_list=" $(read_project_list_file "${root}/exclude-projects.txt") "
+for _p in ${projects}; do
+  if [[ ! -r "${root}/${MAVEN_PROJECTS_DIR}/${_p}/pom.xml" ]] \
+     || [[ "${excluded_list}" == *" ${_p} "* ]]; then
+    printf '%s\n' "${_p}" >> "${nonbuildable}"
+  fi
+done
+unset _p
+
+# Built as an array rather than inline, because a missing snapshot must add no
+# argument at all and "$(test && printf)" in an argument list is exactly the
+# kind of construct errexit treats surprisingly.
+awk_files=("${root}/project-variants.txt" "${root}/variants.txt" "${plist}" "${nonbuildable}" "${cur}")
+[[ -r "${snapshot}" ]] && awk_files+=("${snapshot}")
+
+awk -F'\t' \
+    -v pvf="${root}/project-variants.txt" \
+    -v vf="${root}/variants.txt" \
+    -v plf="${plist}" \
+    -v nbf="${nonbuildable}" \
+    -v curf="${cur}" \
+    -v snapf="${snapshot}" '
+  FILENAME == pvf {
+    if ($0 ~ /^[[:space:]]*(#|$)/) next
+    n = split($0, f, /[[:space:]]+/)
+    allow = ""
+    for (i = 2; i <= n; i++) if (f[i] != "") allow = allow " " f[i]
+    if (allow != "") restrict[f[1]] = allow " "
+    next
+  }
+  FILENAME == vf {
+    if ($0 ~ /^[[:space:]]*(#|$)/) next
+    split($0, f, /[[:space:]]+/)
+    if (f[1] != "") vord[++nv] = f[1]
+    next
+  }
+  FILENAME == plf {
+    if ($0 ~ /^[[:space:]]*(#|$)/) next
+    split($0, f, /[[:space:]]+/)
+    if (f[1] != "") pord[++np] = f[1]
+    next
+  }
+  FILENAME == nbf { nonbuild[$1] = 1; next }
+  FILENAME == curf { state[$1 SUBSEP $2] = $3; when[$1 SUBSEP $2] = $4; next }
+  FILENAME == snapf { pstate[$1 SUBSEP $2] = $3; pstreak[$1 SUBSEP $2] = $4 + 0; next }
+  END {
+    for (i = 1; i <= np; i++) {
+      p = pord[i]
+      for (j = 1; j <= nv; j++) {
+        v = vord[j]
+        if (p in nonbuild) {
+          st = "excluded"; w = ""
+        } else if (p in restrict && index(restrict[p], " " v " ") == 0) {
+          st = "excluded"; w = ""
+        } else if ((v SUBSEP p) in state) {
+          st = state[v SUBSEP p]; w = when[v SUBSEP p]
+        } else {
+          st = "none"; w = ""
+        }
+        prev = ((p SUBSEP v) in pstate) ? pstate[p SUBSEP v] : st
+        strk = ((p SUBSEP v) in pstreak) ? pstreak[p SUBSEP v] : 0
+        ch = (st != prev) ? 1 : 0
+        if (st == "fail" || st == "warn" || st == "timeout") strk = strk + 1
+        else strk = 0
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", p, v, st, strk, ch, prev, w
+      }
+    }
+  }
+' "${awk_files[@]}" > "${out}"
+
+# --- the text report ------------------------------------------------------
+# Everything here is derived from ${out}, so the mail and the rendered table
+# can never disagree about what moved.
+counts=$(awk -F'\t' '{ c[$3]++ } END { for (s in c) printf "%s=%d ", s, c[s] }' "${out}")
+total=$(wc -l < "${out}" | tr -d ' ')
+changed_n=$(awk -F'\t' '$5 == 1' "${out}" | wc -l | tr -d ' ')
+fixed_n=$(awk -F'\t' '$5 == 1 && $3 == "ok" && ($6 == "fail" || $6 == "warn" || $6 == "timeout")' "${out}" | wc -l | tr -d ' ')
+regressed_n=$(awk -F'\t' '$5 == 1 && $6 == "ok" && ($3 == "fail" || $3 == "warn" || $3 == "timeout")' "${out}" | wc -l | tr -d ' ')
+
+printf 'Compatibility matrix on %s at %s\n' "$(hostname -s)" "$(date '+%F %T')"
+printf '%s\n\n' '---------------------------------------------------------------'
+printf '%d cell(s): %s\n' "${total}" "${counts}"
+printf '%d cell(s) changed since the last report (%d fixed, %d regressed)\n\n' \
+  "${changed_n}" "${fixed_n}" "${regressed_n}"
+
+if [[ "${fixed_n}" -gt 0 ]]; then
+  printf 'FIXED\n'
+  awk -F'\t' '$5 == 1 && $3 == "ok" && ($6 == "fail" || $6 == "warn" || $6 == "timeout") {
+                printf "  %-50s %-8s %s -> ok\n", $1, $2, $6 }' "${out}"
+  printf '\n'
+fi
+if [[ "${regressed_n}" -gt 0 ]]; then
+  printf 'REGRESSED\n'
+  awk -F'\t' '$5 == 1 && $6 == "ok" && ($3 == "fail" || $3 == "warn" || $3 == "timeout") {
+                printf "  %-50s %-8s ok -> %s\n", $1, $2, $3 }' "${out}"
+  printf '\n'
+fi
+
+printf 'STILL RED (longest-standing first)\n'
+awk -F'\t' '$3 == "fail" || $3 == "warn" || $3 == "timeout" {
+              printf "%09d\t  %-50s %-8s %-8s streak=%s  last measured %s\n", \
+                     $4, $1, $2, $3, $4, ($7 == "" ? "never" : $7) }' "${out}" \
+  | sort -rn | cut -f2- | head -40
+printf '\n'
+
+[[ -n "${tsv_out}" ]] && cp -f "${out}" "${tsv_out}"
+if "${advance}"; then
+  mkdir -p "$(dirname "${snapshot}")"
+  cp -f "${out}" "${snapshot}"
+fi
+exit 0

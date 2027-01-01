@@ -24,16 +24,22 @@ set -eu -o pipefail
 #     and all-green rows sink to the bottom. A released version breaking is
 #     what users actually hit, so it must not be buried under 120 green rows.
 #
+#     A second argument points the renderer at a DIFFERENT cells file in the
+#     same format. compat-tick uses it for its per-round progress mail, which
+#     keeps its own snapshot (var/tick-cells.tsv, written by bin/compat-progress)
+#     precisely so that the two never advance each other's failure streaks:
+#     the nightly's streak counts nights, the tick's counts rounds.
+#
 # SYNOPSIS
-#     nightly-summary-html [<title>]
+#     nightly-summary-html [<title> [<cells-file>]]
 
 dir=$(dirname "${0}")
 root=$(CDPATH= cd "${dir}/.." && pwd)
-cells="${root}/var/nightly-summary-cells.tsv"
 title="${1:-Maven compatibility matrix}"
+cells="${2:-${root}/var/nightly-summary-cells.tsv}"
 
 if [[ ! -r "${cells}" ]]; then
-  printf '<p>No cell state recorded yet (%s missing).</p>\n' "var/nightly-summary-cells.tsv"
+  printf '<p>No cell state recorded yet (%s missing).</p>\n' "${cells#"${root}/"}"
   exit 0
 fi
 

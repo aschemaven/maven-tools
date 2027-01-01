@@ -37,6 +37,12 @@ set -eu -o pipefail
 #   COMPAT_SYNC      auto (default; sync only real repo trees) | false
 #   MATRIX_GOALS     goals per cell. NOT defaulted here on purpose -- see the
 #                    export below; run-compat-matrix owns the default.
+#   COMPAT_MAIL      recipient for the per-round progress mail. Unset means no
+#                    mail. Only a round that BUILT something mails, so a tick
+#                    that declines (nightly running, matrix already busy, no
+#                    change) is silent -- otherwise an hourly job would send 24
+#                    "nothing happened" mails a day and be filtered away within
+#                    a week.
 #   COMPAT_ROW_BUDGET   max components a single round rebuilds (default 12)
 #   COMPAT_REFRESH_ROWS max components rule (c) refreshes when nothing
 #                       changed (default 6; 0 disables rule (c))
@@ -540,6 +546,76 @@ else
   rm -f "${current_heads}"
   mv -f "${current_vars}" "${vars_state}"
 fi
+
+# --- 4b. progress mail ----------------------------------------------------
+# The nightly mails a table once a day; a round that finishes at 14:00 was
+# invisible until the next morning. Same shape of message, same renderer, from
+# the tick's own snapshot.
+#
+# bin/compat-progress keeps var/tick-cells.tsv, deliberately NOT the nightly's
+# var/nightly-summary-cells.tsv: the nightly's streak counts nights and this
+# one counts rounds, and advancing each other's would make both wrong.
+#
+# --advance is passed exactly once, here, and only when the mail is actually
+# going out. A transition must not be consumed by a run that then fails to
+# report it -- that is how a "fixed" line gets lost for good.
+notify_round() {
+  local built="$1"
+  [[ -n "${COMPAT_MAIL:-}" ]] || return 0
+  [[ "${built}" == "true" ]] || return 0
+  [[ -x "${dir}/compat-progress" ]] || return 0
+
+  local txt html tsv subject boundary counts
+  txt=$(mktemp) || return 0
+  html=$(mktemp) || { rm -f "${txt}"; return 0; }
+  tsv="${state_dir}/tick-cells.tsv"
+
+  "${dir}/compat-progress" --advance --tsv "${tsv}" > "${txt}" 2>/dev/null || { rm -f "${txt}" "${html}"; return 0; }
+
+  # Subject carries the numbers, so the inbox list alone shows progress.
+  counts=$(awk -F'\t' '
+    { c[$3]++; if ($5 == 1) ch++ }
+    END { printf "%d ok, %d red, %d changed", c["ok"] + 0,
+                 c["fail"] + c["warn"] + c["timeout"] + 0, ch + 0 }' "${tsv}" 2>/dev/null)
+  subject="compat round on $(hostname -s): ${counts}"
+
+  if [[ -x "${dir}/nightly-summary-html" ]]; then
+    "${dir}/nightly-summary-html" "Compatibility matrix -- $(hostname -s)" "${tsv}" > "${html}" 2>/dev/null || : > "${html}"
+  else
+    : > "${html}"
+  fi
+
+  # Same transport as jqa-nightly's notify_summary, including the override so
+  # the message can be captured and inspected instead of sent.
+  local sm="${SENDMAIL_BIN:-/usr/sbin/sendmail}"
+  if [[ -s "${html}" && -x "${sm}" ]]; then
+    boundary="ctick-$$-$(date +%s)"
+    {
+      printf 'To: %s\n' "${COMPAT_MAIL}"
+      printf 'Subject: %s\n' "${subject}"
+      printf 'MIME-Version: 1.0\n'
+      printf 'Content-Type: multipart/alternative; boundary="%s"\n\n' "${boundary}"
+      printf -- '--%s\n' "${boundary}"
+      printf 'Content-Type: text/plain; charset=UTF-8\n\n'
+      cat "${txt}"
+      printf '\n--%s\n' "${boundary}"
+      printf 'Content-Type: text/html; charset=UTF-8\n\n'
+      printf '<html><body>\n'
+      cat "${html}"
+      printf '<hr style="border:0;border-top:1px solid #dadce0;margin:16px 0">\n'
+      printf '<pre style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#3c4043;white-space:pre-wrap">\n'
+      sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "${txt}"
+      printf '</pre>\n</body></html>\n'
+      printf '\n--%s--\n' "${boundary}"
+    } | "${sm}" -t 2>/dev/null || true
+    echo "compat-tick: progress mail sent to ${COMPAT_MAIL} (${counts})"
+  elif command -v mail >/dev/null 2>&1; then
+    mail -s "${subject}" "${COMPAT_MAIL}" < "${txt}" 2>/dev/null || true
+    echo "compat-tick: progress mail sent to ${COMPAT_MAIL} (plain text)"
+  fi
+  rm -f "${txt}" "${html}"
+}
+notify_round "${built_any:-false}"
 
 # --- 5. render (always; cheap) --------------------------------------------
 "${dir}/compat-render" || true
