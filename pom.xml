@@ -26,7 +26,7 @@
     -->
     <properties>
         <!-- bin/common-functions.sh, injected build extension (MIMIR_VERSION) -->
-        <mimir.version>0.12.0</mimir.version>
+        <mimir.version>0.13.0</mimir.version>
         <!-- bin/common-functions.sh, injected build extension (DEVELOCITY_VERSION) -->
         <develocity.version>2.6.0</develocity.version>
         <!--
