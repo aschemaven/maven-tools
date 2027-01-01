@@ -36,4 +36,18 @@ core/mvnd -Dsurefire.timeout=600
 # PASSED on all 5 at ~13s on a quiet box. It sits in module 12 of 17, so it
 # stops the reactor before maven-surefire-its -- the only module in this
 # component that measures Maven compatibility at all.
-plugins/core/surefire -Dsurefire.excludes=**/E2ETest.java
+#
+# **/*$* is NOT decoration: it is Surefire's DEFAULT excludes, and setting
+# surefire.excludes replaces the default rather than adding to it. Without it
+# back, every nested class in the component becomes a test class -- and this
+# component is Surefire itself, whose unit tests feed the provider nested
+# fixtures that are DESIGNED to fail:
+#   JUnitPlatformProviderTest$FailingBeforeAllJupiterTest
+#   JUnitPlatformProviderTest$FailingWithErrorBeforeAllJupiterTest
+#   TestPlanScannerFilterTest$ClassWithTestMethods
+# Measured 2026-12-16 on all six columns: "Running ...$FailingBeforeAll...",
+# then initializationError, on every one of them. That is 6 of the 70 red
+# cells on 2027-01-01 and one of only five rows red across the full width --
+# and it was our flag, not a finding about Maven. The entry had been read as
+# evidence of an upstream defect for two weeks.
+plugins/core/surefire -Dsurefire.excludes=**/E2ETest.java,**/*$*
