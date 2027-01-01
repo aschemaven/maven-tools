@@ -228,6 +228,22 @@ effective_jdk() {
   fi
 }
 
+# The 40-character commit an installed Maven distribution reports in the first
+# line of "mvn -v". Empty when the binary is missing, cannot run, or prints a
+# banner without a hash (some repackaged releases do).
+#
+# This is the only honest answer to "which Maven was this measured against".
+# A variant that names a SNAPSHOT pins a moving target: "4.0.0-SNAPSHOT" was
+# the same string on 2026-09-22 and six weeks and 127 commits later, which is
+# exactly how the m4-40x column came to measure a Maven nobody had asked for
+# without a single line of output saying so.
+mvn_dist_commit() {
+  local mvnbin="${1:-}" out
+  [[ -n "${mvnbin}" && -x "${mvnbin}" ]] || return 0
+  out=$("${mvnbin}" -v 2>/dev/null) || return 0
+  printf '%s' "${out}" | sed -n '1s/.*(\([0-9a-f]\{40\}\)).*/\1/p'
+}
+
 # Look up per-project extra Maven CLI arguments from extra-mvn-args.txt.
 # Format per line: "<project> <arg1> [<arg2> ...]". Returns the rest of
 # the line (everything after the project name) or an empty string.

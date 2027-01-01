@@ -88,11 +88,11 @@ stamp() { date '+%F %T'; }
 # Captured whole and sliced afterwards, never "mvn -v | head -1": the pipe
 # closes under Maven and pipefail turns the SIGPIPE into a failure. Same
 # defect as the one described at the bottom of this file.
+# Delegates to common-functions.sh, so that the matrix records exactly the
+# commit this script decides staleness by. They were separate implementations
+# of the same sed for one afternoon, which is one afternoon too many.
 dist_commit() {
-  local d="${1}" out
-  [[ -x "${d}/bin/mvn" ]] || return 0
-  out=$("${d}/bin/mvn" -v 2>/dev/null) || return 0
-  printf '%s' "${out}" | sed -n '1s/.*(\([0-9a-f]\{40\}\)).*/\1/p'
+  mvn_dist_commit "${1}/bin/mvn"
 }
 
 # A refresh REPLACES a distribution directory: mv the old one aside, mv the new

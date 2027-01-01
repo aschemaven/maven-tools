@@ -267,10 +267,25 @@ fi
 # nightly, decouples a matrix column from the accident of whether its source
 # project happened to be in last night's changed set.
 #
-# Never fatal: a missing archive means that column is skipped, which the
-# matrix now shows instead of silently borrowing the system Maven.
+# Never fatal, and -- this is the part that used to be misreported -- not a
+# skip either. There are two different outcomes here:
+#
+#   * No distribution at all. variant_mvn then finds nothing, exec_mvn
+#     declines rather than borrowing the system Maven, and the column really
+#     is skipped.
+#   * A distribution that is merely BEHIND its source (the usual case: the
+#     component got a commit since last night's build, and this script does
+#     not build). Nothing is skipped. Every cell is measured against the
+#     distribution that is installed, which is a perfectly valid snapshot --
+#     just an older one than the source tree suggests.
+#
+# The old message promised a skip in both cases, so a reader of the log
+# believed a column had not been measured while cells were being written to
+# it. Say what actually happens, and let each cell's mvn_commit carry which
+# Maven it really was.
 if [[ -x "${dir}/install-maven-dist" ]]; then
-  "${dir}/install-maven-dist" || echo "install-maven-dist reported a problem; affected columns will be skipped" >&2
+  "${dir}/install-maven-dist" \
+    || echo "install-maven-dist: not every distribution could be refreshed; columns with no distribution at all are skipped, the rest are measured against the distribution that IS installed (see mvn_commit in each cell)" >&2
 fi
 opts="${MAVEN_REPO_LOCAL_OPT}"
 task="${MATRIX_GOALS// /-}"
@@ -311,6 +326,11 @@ classify_log() {
   fi
 }
 
+# Run-scoped cache of "which commit is this variant's Maven built from".
+# Under var/ because variants/ is the cell store and this is not a cell.
+mvn_commit_dir="${root}/var/run-compat-matrix-$$/mvn-commit"
+trap 'rm -rf "${root}/var/run-compat-matrix-$$"' EXIT
+
 # Ensure every requested variant is materialised up-front (sequentially, in the
 # main shell) so concurrent rows below never race on creating variants/<v>/.
 for variant in "${matrix_variants[@]}"; do
@@ -319,6 +339,17 @@ for variant in "${matrix_variants[@]}"; do
   if [[ ! -x "${v_root}/maven/bin/mvn" || ! -e "${v_root}/settings.xml" ]]; then
     "${dir}/variant-setup" "${variant}" >/dev/null 2>&1 || true
   fi
+  # Resolve the distribution's commit ONCE per variant, here in the main shell
+  # and before any row starts. Per cell it would be a JVM start per cell --
+  # about four minutes of "mvn -v" over a full 642-cell round -- and the
+  # answer cannot change mid-round anyway: install-maven-dist refuses to swap
+  # a distribution while the matrix lock is held.
+  #
+  # A file and not an array: bash 3.2 has no associative arrays, and the rows
+  # run in subshells, so a plain variable set here would not reach them.
+  mkdir -p "${mvn_commit_dir}"
+  mvn_dist_commit "$(variant_mvn "${variant}")" \
+    > "${mvn_commit_dir}/${variant//\//_}" 2>/dev/null || true
 done
 
 # Build one component's whole ROW (across all variants, sequentially). This is
@@ -433,14 +464,16 @@ build_component_row() {
       --arg status "${result}" \
       --arg time "${btime}" \
       --arg mvn "$(variant_version "${variant}")" \
+      --arg mvn_commit "$(cat "${mvn_commit_dir}/${variant//\//_}" 2>/dev/null || true)" \
       --arg jdk "$(effective_jdk "${project}" "${variant}")" \
       --arg head "${head_commit}" \
       --arg host "${host}" \
       --arg ts "${ts}" \
       --arg log "${cell_log#"${root}"/}" \
       --arg goals "${cell_goals}" \
-      '{status:$status, time:$time, mvn_version:$mvn, jdk:$jdk,
-        head_commit:$head, host:$host, ts:$ts, log:$log, goals:$goals}' \
+      '{status:$status, time:$time, mvn_version:$mvn, mvn_commit:$mvn_commit,
+        jdk:$jdk, head_commit:$head, host:$host, ts:$ts, log:$log,
+        goals:$goals}' \
       > "${cell_file}"
 
     printf '%s\n' "$(cat "${tmp}")"
