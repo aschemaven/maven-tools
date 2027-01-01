@@ -36,6 +36,9 @@ set -eu -o pipefail
 #   IDLE_MIN_SECONDS minimum HID idle before a controller builds (default 600)
 #   COMPAT_SYNC      auto (default; sync only real repo trees) | false
 #   MATRIX_GOALS     goals per cell (default "-Prun-its clean verify")
+#   COMPAT_ROW_BUDGET   max components a single round rebuilds (default 12)
+#   COMPAT_REFRESH_ROWS max components rule (c) refreshes when nothing
+#                       changed (default 6; 0 disables rule (c))
 #   PARALLEL_JOBS    forwarded to run-compat-matrix
 #   PROJECTS, MAVEN_PROJECTS_DIR, VARIANTS: as for run-compat-matrix.
 
@@ -51,6 +54,22 @@ source "${dir}/common-functions.sh"
 : "${IDLE_MIN_SECONDS:=600}"
 : "${COMPAT_SYNC:=auto}"
 : "${MATRIX_GOALS:=-Prun-its clean verify}"
+# A round must be able to FINISH. Until 2027-01-01 it could not: the change set
+# was the whole table (see the fingerprint note at the state commit below), and
+# at the measured cell cost -- core/build-cache alone took 1732s on 2027-01-01,
+# plugins/core/surefire 98 min -- 672 cells is weeks of compute. Every round
+# was cut off, so no round ever committed its baseline, so the next round
+# started from the same maximal change set. Eleven weeks of ticks advanced the
+# table by nothing; on 2027-01-01 the freshest measurement in it was 12 days
+# old and 625 of 627 green cells were flagged stale.
+: "${COMPAT_ROW_BUDGET:=12}"
+: "${COMPAT_REFRESH_ROWS:=6}"
+# A non-numeric or zero budget would make "head -n" hand an empty project list
+# to a round that then measures nothing at all, silently. Refusing to build is
+# a decision for should_build, not for a malformed number.
+[[ "${COMPAT_ROW_BUDGET}"   =~ ^[0-9]+$ ]] || COMPAT_ROW_BUDGET=12
+[[ "${COMPAT_REFRESH_ROWS}" =~ ^[0-9]+$ ]] || COMPAT_REFRESH_ROWS=6
+[[ "${COMPAT_ROW_BUDGET}" -ge 1 ]] || COMPAT_ROW_BUDGET=1
 export PARALLEL_JOBS MATRIX_GOALS
 
 maven_dir="${root}/${MAVEN_PROJECTS_DIR}"
@@ -72,7 +91,24 @@ host=$(hostname -s 2>/dev/null || hostname || echo unknown)
 
 # All declared variants / all resolved projects (space-separated).
 all_variants=$(grep -vE '^[[:space:]]*(#|$)' "${root}/variants.txt" 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
-all_components="${PROJECTS}"
+# Only components that can actually produce a cell. Six manifest entries have
+# no pom.xml at all (misc/jenkins/*, misc/gh-actions-shared/main, plexus/github,
+# sources, studies/master) and three more are in exclude-projects.txt; none of
+# them will ever have a measurement. Left in, they sort to the very front of
+# the oldest-first order -- they have no "ts" to compare -- and a budgeted
+# round would spend itself on them on every quiet tick, for ever. Filtering
+# here rather than in the ordering also keeps them out of the HEAD diff, so
+# they stop being reported as changed components every tick.
+buildable_components() {
+  local c out=""
+  for c in ${1}; do
+    [[ -f "${maven_dir}/${c}/pom.xml" ]] || continue
+    case " ${EXCLUDE_PROJECTS:-} " in *" ${c} "*) continue ;; esac
+    out="${out}${c} "
+  done
+  printf '%s' "${out}"
+}
+all_components=$(buildable_components "${PROJECTS}")
 
 # --- role -----------------------------------------------------------------
 role="${COMPAT_ROLE}"
@@ -307,9 +343,64 @@ list_minus() {  # items in $1 that are not in $2
   comm -23 <(printf '%s\n' $1 | sort -u) <(printf '%s\n' $2 | sort -u) | tr '\n' ' '
 }
 
+# Order components oldest-measured first, so a budgeted round spends itself on
+# the cells that have been wrong for longest instead of on whatever sorts
+# alphabetically. A component's age is the OLDEST "ts" among its cells over the
+# given variants; one with no cell at all sorts first.
+#
+# Reads the cell files with a single find+grep pass (~750 of them; one jq or
+# sed per cell is ~750 processes on a brain step that runs hourly).
+#
+# Deliberately NOT refined to "a missing cell counts as oldest": a component
+# restricted by project-variants.txt legitimately has fewer cells than there
+# are variants, and that reading would park those rows permanently at the front
+# of every round and starve everything else.
+components_by_age() {   # $1 = components, $2 = variants
+  local comps="$1" vars="$2" v d
+  local agef="${state_dir}/tick-age.$$" wantf="${state_dir}/tick-want.$$"
+  printf '%s\n' ${comps} | grep -v '^$' | sort -u > "${wantf}" || true
+  : > "${agef}"
+  for v in ${vars}; do
+    d="${root}/variants/${v}/cells"
+    [[ -d "${d}" ]] || continue
+    find "${d}" -name '*.json' -print0 2>/dev/null \
+      | xargs -0 grep -H '"ts"' 2>/dev/null \
+      | sed -E "s#^${d}/##; s#\.json:[[:space:]]*\"ts\"[[:space:]]*:[[:space:]]*\"#\t#; s#\".*\$##" \
+      || true
+  done >> "${agef}"
+  awk -F'\t' -v wantf="${wantf}" '
+    FILENAME == wantf { want[$0] = 1; next }
+    NF == 2 && ($1 in want) {
+      if (!($1 in oldest) || $2 < oldest[$1]) oldest[$1] = $2
+    }
+    END { for (pr in want) printf "%s\t%s\n", (pr in oldest ? oldest[pr] : "0000-00-00"), pr }
+  ' "${wantf}" "${agef}" | sort | cut -f2 | tr '\n' ' '
+  rm -f "${agef}" "${wantf}"
+}
+
+# First $2 items of the list in $1, as a space-separated string.
+head_rows() { printf '%s\n' $1 | grep -v '^$' | head -n "$2" | tr '\n' ' ' || true; }
+
 if [[ -z "${changed_components// /}" && -z "${changed_variants// /}" ]]; then
-  echo "compat-tick: nothing changed; re-rendering only."
-elif should_build; then
+  echo "compat-tick: nothing changed since the last tick."
+fi
+
+# Asked ONCE. should_build() prints the single reason it declines (see the note
+# above decline()), so a second call would either repeat that reason or, worse,
+# read matrix_running/nightly_running at a different instant and disagree with
+# itself.
+may_build=false
+should_build && may_build=true
+
+if ! ${may_build}; then
+  if [[ "${skip_explained}" != "true" ]]; then
+    echo "compat-tick: role '${role}' not building now (outside nightly+idle; FORCE_BUILD=true to override)."
+  fi
+  if [[ -n "${changed_components// /}${changed_variants// /}" ]]; then
+    echo "compat-tick: would rebuild components=[${changed_components% }] variants=[${changed_variants% }]"
+  fi
+  rm -f "${current_heads}" "${current_vars}"   # leave state stale so next allowed tick still sees the change
+else
   # 75 is EX_TEMPFAIL: run-compat-matrix's cooperative yield, not a failure.
   # It was never handled here. Under errexit the bare calls below aborted the
   # whole tick on it, which did keep the change set -- the contract the matrix
@@ -320,48 +411,94 @@ elif should_build; then
   # mid-sentence. Handle the code: keep the change set, skip rule (b), and go
   # on to render.
   round_rc=0
-  # Rule (a): changed components x all variants.
+  built_any=false
+
+  # Rule (a): changed components x all variants -- oldest-measured first, and
+  # capped at COMPAT_ROW_BUDGET rows. The remainder is not lost: only the rows
+  # run-compat-matrix reports finished reach the baseline, so the rest stay
+  # "changed" and come back on the next tick, by then at the FRONT of the
+  # order because they are the oldest.
+  ra=""
   if [[ -n "${changed_components// /}" ]]; then
-    echo "compat-tick: rule (a) -> [${changed_components% }] x all variants"
-    VARIANTS="${all_variants}" PROJECTS="${changed_components}" \
+    ra_all=$(components_by_age "${changed_components}" "${all_variants}")
+    ra=$(head_rows "${ra_all}" "${COMPAT_ROW_BUDGET}")
+  fi
+  # An EMPTY project list is not "build nothing": common-functions.sh reads
+  # .repo/project.list when PROJECTS is empty, so handing run-compat-matrix an
+  # empty list would build the entire table. Every rule below is guarded
+  # accordingly.
+  if [[ -n "${ra// /}" ]]; then
+    printf 'compat-tick: rule (a) -> [%s] x all variants (%s of %s changed row(s), oldest first)\n' \
+      "${ra% }" "$(printf '%s\n' ${ra} | grep -c . || true)" "$(printf '%s\n' ${ra_all} | grep -c . || true)"
+    built_any=true
+    VARIANTS="${all_variants}" PROJECTS="${ra}" \
       MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
     # Any other non-zero keeps aborting the tick, exactly as before.
     [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
   fi
-  # Rule (b): changed variants x all components (minus the overlap already done).
+
+  # Rule (b): changed variants x all components (minus the overlap rule (a)
+  # already took), same ordering and same cap.
   # Not after a yield: the machine was just handed to the nightly.
   if [[ "${round_rc}" -ne 75 && -n "${changed_variants// /}" ]]; then
     rb=$(list_minus "${all_components}" "${changed_components}")
+    rb=$(components_by_age "${rb}" "${changed_variants}")
+    rb=$(head_rows "${rb}" "${COMPAT_ROW_BUDGET}")
     if [[ -n "${rb// /}" ]]; then
-      echo "compat-tick: rule (b) -> all-minus-changed x [${changed_variants% }]"
+      echo "compat-tick: rule (b) -> [${rb% }] x [${changed_variants% }] (oldest first)"
+      built_any=true
       VARIANTS="${changed_variants}" PROJECTS="${rb}" \
         MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
       [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
     fi
   fi
-  # A round that ran to the end consumes the whole change set, as before. The
-  # per-component fold above is for the rounds that do NOT get here.
+
+  # Rule (c): nothing changed -- re-measure the oldest rows anyway.
   #
-  # Variants stay all-or-nothing: a variant is only finished once every
-  # component has been built against it, so there is no half-way state to
-  # record. Rule (b) is also the rare case -- it fires when a Maven version
-  # moves, not when a component does.
+  # This is what makes the table converge instead of merely stopping its
+  # regression. Rules (a) and (b) are EDGE-triggered: they fire when a HEAD or
+  # a Maven moves, and now that the fingerprint is committed every round (see
+  # below) each edge fires exactly once. A cell no edge-triggered round ever
+  # reached would then keep its old measurement for ever -- which is precisely
+  # the state the table was found in on 2027-01-01, with 625 of 627 green cells
+  # stale and the oldest red ones dated 2026-10-27. Rule (c) is the
+  # level-triggered half: whatever is oldest gets re-measured on every quiet
+  # tick, so cell age is bounded by throughput rather than by luck.
+  if [[ "${round_rc}" -ne 75 && "${built_any}" == "false" && "${COMPAT_REFRESH_ROWS}" -gt 0 ]]; then
+    rc_rows=$(components_by_age "${all_components}" "${all_variants}")
+    rc_rows=$(head_rows "${rc_rows}" "${COMPAT_REFRESH_ROWS}")
+    if [[ -n "${rc_rows// /}" ]]; then
+      echo "compat-tick: rule (c) -> [${rc_rows% }] x all variants (oldest rows, nothing changed)"
+      VARIANTS="${all_variants}" PROJECTS="${rc_rows}" \
+        MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
+      [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
+    fi
+  fi
+
+  # --- state commit --------------------------------------------------------
+  # COMPONENT baseline: only the rows run-compat-matrix reported finished, and
+  # only at the START of the next tick, where ${done_log} is folded in. NOT the
+  # wholesale "mv current_heads heads_state" this used to do whenever a round
+  # reached the end: with a budget a round reaches the end having touched 12 of
+  # 110 changed components, and committing all 110 as seen would drop the other
+  # 98 without a trace. Components that did not change keep the head they
+  # already have in the baseline, so nothing is lost by not rewriting it.
+  #
+  # VARIANT baseline: committed on every round that ran, finished or yielded.
+  # It used to be all-or-nothing, on the reasoning that "a variant is only
+  # finished once every component has been built against it". That is true of
+  # the WORK, but not of the SIGNAL, and conflating the two is what deadlocked
+  # the matrix: from 2026-10-07 to 2027-01-01 the same three variants were
+  # reported changed on every single tick, each time expanding rule (b) to all
+  # 112 components, each time cut off long before the end, each time leaving
+  # the baseline at its October value. The outstanding work is carried by cell
+  # age and rule (c) now, which frees the fingerprint to do what a fingerprint
+  # is for: fire once per move.
   if [[ "${round_rc}" -eq 75 ]]; then
-    # The rows this round did finish are in ${done_log}; the next tick folds
-    # them into the baseline, so the change set shrinks instead of restarting.
-    echo "compat-tick: round yielded before completing; change set kept for the next tick"
-    rm -f "${current_heads}" "${current_vars}"
-  else
-    mv -f "${current_heads}" "${heads_state}"
-    mv -f "${current_vars}"  "${vars_state}"
-    rm -f "${done_log}"
+    echo "compat-tick: round yielded before completing; unfinished rows stay pending"
   fi
-else
-  if [[ "${skip_explained}" != "true" ]]; then
-    echo "compat-tick: role '${role}' not building now (outside nightly+idle; FORCE_BUILD=true to override)."
-  fi
-  echo "compat-tick: would rebuild components=[${changed_components% }] variants=[${changed_variants% }]"
-  rm -f "${current_heads}" "${current_vars}"   # leave state stale so next allowed tick still sees the change
+  rm -f "${current_heads}"
+  mv -f "${current_vars}" "${vars_state}"
 fi
 
 # --- 5. render (always; cheap) --------------------------------------------
