@@ -157,6 +157,7 @@ _SKIP_RE = re.compile(r"^[ \t\n\r\f\v]*(?:#|$)")
 
 released_parts = []
 try:
+    declared_variants = []
     with open(os.path.join(root, "variants.txt"), "r",
               encoding="utf-8", errors="surrogateescape") as fh:
         for raw in fh:
@@ -168,12 +169,15 @@ try:
             cols = rec.strip(" \t\n").split()
             f1 = cols[0] if len(cols) > 0 else ""
             f2 = cols[1] if len(cols) > 1 else ""
+            if f1:
+                declared_variants.append(f1)
             if not f2.startswith("auto@") and "SNAPSHOT" not in f2:
                 released_parts.append(f1 + " ")
 except OSError:
     # The awk had 2>/dev/null here: a missing variants.txt degrades to "no
     # variant is a release", it does not abort the mail.
     released_parts = []
+    declared_variants = []
 
 # The awk built this with printf "%s " per variant and bash's $(...) strips
 # only trailing NEWLINES, so every nightly mail since the footer was added has
@@ -210,7 +214,24 @@ except OSError:
 
 seen_proj = []          # projects, first-seen order (only used as a key set)
 seen_proj_set = set()
-vorder = []             # variant columns, first-seen order
+# Variant columns follow the order variants.txt DECLARES, not the order the
+# data happens to mention them in.
+#
+# First-seen order made one matrix render differently in the two mails.
+# compat-progress enumerates in variants.txt order, so the per-round mail read
+#   m3-9 m3-10 m4-rc7 m3-10x m4-40x m4-41x
+# while nightly-summary builds its table from a sorted scan, so the nightly
+# mail read
+#   m3-10 m3-10x m3-9 m4-40x m4-41x m4-rc7
+# -- alphabetical, which files 3.9.16 after 3.10.4-SNAPSHOT. Two mails about
+# one matrix, columns in different places, and neither order meaning anything.
+#
+# compat-render has used the declared order all along (compat-render:35), so
+# taking it here makes all three views agree and leaves variants.txt as the
+# one place that decides what the column order means.
+vorder_declared = list(declared_variants)
+vpresent = set()        # variants actually present in the data
+vextra = []             # measured but not declared, appended rather than lost
 seenv = set()
 state = {}
 strk = {}
@@ -238,9 +259,11 @@ for f in rows:
     if proj not in seen_proj_set:
         seen_proj_set.add(proj)
         seen_proj.append(proj)
+    vpresent.add(var)
     if var not in seenv:
         seenv.add(var)
-        vorder.append(var)
+        if var not in vorder_declared:
+            vextra.append(var)
 
     if st in ("fail", "timeout"):
         if var in isrel:
@@ -426,6 +449,10 @@ if fixed:
         emit("<li><code>%s</code> &middot; %s: %s &rarr; <b>%s</b></li>\n"
              % (esc(r[0]), esc(r[1]), esc(r[2]), esc(r[3])))
     emit("</ul>\n")
+
+# Declared-but-unmeasured variants get no column; undeclared-but-measured ones
+# are appended so nothing silently disappears from the mail.
+vorder = [v for v in vorder_declared if v in vpresent] + vextra
 
 emit("<table><tr><th class=\"p\">Project</th>\n")
 for v in vorder:

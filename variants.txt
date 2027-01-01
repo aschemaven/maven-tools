@@ -25,26 +25,44 @@
 # Lines starting with # and blank lines are ignored. "-" means "unset" for the
 # optional jdk/branch columns.
 
-# --- stable variants (build-free: binary is a symlink to an installed SDKman
-#     Maven, so these are usable immediately) ---------------------------------
-# Keep these at the LATEST patch of each line (bump as new releases land).
+# ORDER MATTERS: this file decides the COLUMN ORDER of every view of the
+# matrix -- compat-render's table, the nightly mail and the per-round mail all
+# take it from here. So the rows below are grouped by Maven LINE and run
+# oldest-to-newest within each, which makes a row readable left to right as
+# the Maven timeline: a cell that is green on the left and red further right
+# says where the component stopped working.
+#
+# They used to be grouped by build mechanics instead -- the three symlinked
+# releases, then the three materialised SNAPSHOTs -- which interleaved the
+# majors (m3-10 next to m4-rc7, then back to m3-10x) and made a row something
+# you had to decode. That grouping is kept below as comments, where it
+# belongs: it explains how a variant is PRODUCED, which is not the same
+# question as how the table READS.
+#
+# Two kinds of entry appear in both groups:
+#   <literal version>   a release. Build-free: the binary is a symlink to an
+#                       installed SDKman Maven, so it is usable immediately.
+#                       Keep these at the LATEST patch of each line.
+#   auto@<project>      a SNAPSHOT line, materialised from the nightly build by
+#                       install-maven-dist out of the distribution archives the
+#                       pipeline produces anyway; see maven-dists.txt. The
+#                       version is READ FROM THAT PROJECT'S POM rather than
+#                       pinned here, because a hand-pinned SNAPSHOT goes stale
+#                       the moment upstream releases: 3.10.0 shipped,
+#                       maven-3.10.x moved to 3.10.1-SNAPSHOT, and our pinned
+#                       3.10.0-SNAPSHOT then named a version nobody builds.
+#                       Reading the source of truth also survives a minor or
+#                       major bump, which incrementing a patch number misses.
+
+# --- the Maven 3 line, oldest first ------------------------------------------
 m3-9           3.9.16           21   -
 # 3.10.0 is released but not yet SDKman's 3.x default, so it needs its own row
 # rather than riding along on m3-9.
 m3-10          3.10.0           21   -
-m4-rc7         4.0.0-rc-7       21   -
-
-# --- SNAPSHOT lines, materialised from the nightly build ----------------------
-# install-maven-dist unpacks these from the distribution archives the pipeline
-# produces anyway; see maven-dists.txt.
-#
-# "auto@<project>" instead of a pinned version: the version is read from that
-# project's POM. A hand-pinned SNAPSHOT goes stale the moment upstream
-# releases -- 3.10.0 shipped, maven-3.10.x moved to 3.10.1-SNAPSHOT, and our
-# pinned 3.10.0-SNAPSHOT then named a version nobody builds. Reading the
-# source of truth also survives a minor or major bump, which incrementing a
-# patch number would miss.
 m3-10x         auto@core/3.x/maven-3   21   -
+
+# --- the Maven 4 line, oldest first ------------------------------------------
+m4-rc7         4.0.0-rc-7       21   -
 m4-40x         auto@core/maven-4.0.x   21   -
 m4-41x         auto@core/maven         21   -
 
