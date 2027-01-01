@@ -53,7 +53,9 @@ dir=$(dirname "${0}")
 root=$(CDPATH= cd "${dir}/.." && pwd)
 cd "${root}" || exit 1
 
-: "${JQA_MVN_VERSION:=3.9.16}"
+# shellcheck source=pom-properties.sh
+source "$(dirname "${BASH_SOURCE[0]}")/pom-properties.sh"
+: "${JQA_MVN_VERSION:=$(pom_property jqa.maven.version 3.9.16)}"
 # -Dspotless.apply.skip: we must not rewrite the sources we exist to observe.
 # maven-parent binds spotless:apply (not check) whenever env.CI is unset, which
 # it is here -- so the build reformats upstream code in place. Measured

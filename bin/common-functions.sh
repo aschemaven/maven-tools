@@ -192,34 +192,11 @@ root=$(readlink -f "${dir}/..")
 # (e.g. ~/wrk/maven via direnv) to share caches across worktrees.
 : "${MAVEN_TOOLS_CACHE:=${root}}"
 
-# Read a <property> from this repo's own pom.xml.
-#
-# The harness pins three third-party versions: the mimir and Develocity build
-# extensions it injects into each component, and the jQAssistant it runs. They
-# used to be literals in bash, where Dependabot cannot see them -- and they
-# rotted accordingly: pom.xml said jqassistant 2.9.1 while the scripts said
-# 2.9.0, and every build logged "Please upgrade to Mimir version 0.13.0"
-# against our 0.12.0 for weeks.
-#
-# They now live in pom.xml as real coordinates with the version in a property,
-# which Dependabot does follow, and are read back out here. The environment
-# variable still wins, so MIMIR_VERSION=x still overrides for one run.
-#
-# sed and not Maven: this is sourced by every script, including the ones that
-# run when Maven itself is the broken thing. The property block is flat, one
-# element per line, so a regex is honest here -- and the fallback means a
-# malformed or missing pom degrades to the value we had before rather than to
-# an empty version string.
-pom_property() {
-  local name="${1}" fallback="${2:-}" v="" esc
-  esc=${name//./\.}
-  if [[ -r "${root}/pom.xml" ]]; then
-    v=$(sed -n "s|^[[:space:]]*<${esc}>\([^<]*\)</${esc}>[[:space:]]*$|\1|p" \
-          "${root}/pom.xml" 2>/dev/null | head -1)
-  fi
-  [[ -n "${v}" ]] || v="${fallback}"
-  printf '%s' "${v}"
-}
+# pom_property() comes from the shared helper, so the five scripts that must
+# NOT source this file (they would pull in PATH sanitising, project lists and
+# Maven discovery) can read the same pins. One implementation, not two.
+# shellcheck source=pom-properties.sh
+source "${dir}/pom-properties.sh"
 
 # Versions of the build extensions injected into each component. Declared in
 # pom.xml (see pom_property above); the environment still overrides.

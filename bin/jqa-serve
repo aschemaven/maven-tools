@@ -28,8 +28,9 @@ set -u -o pipefail
 #     nor by mutating each other's data -- and a scan may target any store at any
 #     time, including the one that was promoted.
 #
-#     The container image version must match the store format. jQAssistant 2.9.0
-#     embeds Neo4j 5.26.20; NEO4J_IMAGE overrides it.
+#     The container image version must match the store format, so it is pinned
+#     next to jqassistant.version in pom.xml (neo4j.version) rather than here;
+#     NEO4J_IMAGE still overrides it for one run.
 #
 # COMMANDS
 #   start                Serve the existing copy in jqassistant/store-served.
@@ -58,7 +59,9 @@ set -u -o pipefail
 dir=$(dirname "${0}")
 root=$(CDPATH= cd "${dir}/.." && pwd)
 
-: "${NEO4J_IMAGE:=neo4j:5.26.20-community}"
+# shellcheck source=pom-properties.sh
+source "$(dirname "${BASH_SOURCE[0]}")/pom-properties.sh"
+: "${NEO4J_IMAGE:=neo4j:$(pom_property neo4j.version 5.26.20)-community}"
 : "${NEO4J_BOLT_PORT:=7689}"
 : "${NEO4J_HTTP_PORT:=7476}"
 : "${NEO4J_HEAP:=4G}"

@@ -42,7 +42,7 @@ dir=$(dirname "${0}")
 source "${dir}/common-functions.sh"
 
 : "${MAVEN_DISTS_FILE:=${root}/maven-dists.txt}"
-: "${LINES_MVN_VERSION:=3.9.16}"
+: "${LINES_MVN_VERSION:=$(pom_property jqa.maven.version 3.9.16)}"
 : "${LINES_JDK:=21}"
 : "${LINES_GOALS:=-pl apache-maven -am package -DskipTests}"
 

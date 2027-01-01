@@ -7,16 +7,12 @@
 # are the ones that need a look. GitHub Actions majors are grouped with the
 # rest deliberately -- an action major is routine here, a library major is not.
 #
-# WHAT THIS DOES NOT COVER, and it is the part that actually bites the matrix:
-# the tool versions the harness pins as shell defaults --
-#   MIMIR_VERSION      bin/common-functions.sh   (0.12.0; builds log "please
-#                                                 upgrade to 0.13.0")
-#   DEVELOCITY_VERSION bin/common-functions.sh   (2.6.0)
-#   JQA_VERSION        bin/run-jqa, bin/scan-jdk (2.9.0, while pom.xml already
-#                                                 says 2.9.1)
-# Dependabot cannot see a version inside a bash parameter expansion. Those
-# need a drift check of their own that asks Maven Central and reports in the
-# nightly mail, in the spirit of bin/compat-drift.
+# The tool versions the harness used to pin as bash literals are covered too,
+# because they are no longer bash literals: mimir, Develocity, jQAssistant,
+# its Neo4j image and the SDKman Maven the jQA stages run on are declared in
+# pom.xml as real coordinates whose version sits in a property, and the
+# scripts read them back through bin/pom-properties.sh. The matching
+# environment variable still overrides for a single run.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -61,5 +57,21 @@ updates:
       prefix: "docs"
     groups:
       antora-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # compose.yml pins the Kroki images for the docs toolchain.
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "docs"
+    groups:
+      kroki-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]

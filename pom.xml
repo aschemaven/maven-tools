@@ -39,7 +39,22 @@
           version to a specific embedded Neo4j. Dependabot will offer the bump
           as a pull request, which is the right place to decide it.
         -->
-        <jqassistant.version>2.9.0</jqassistant.version>
+        <jqassistant.version>2.9.1</jqassistant.version>
+        <!--
+          bin/jqa-serve, bin/jqa-publish, bin/jqa-scratch (NEO4J_IMAGE). The
+          container image must match the store format jQAssistant writes, so
+          this version is not independent of jqassistant.version above. 2.9.0
+          and 2.9.1 ship the same Neo4j: their parent POMs are byte-identical
+          apart from the version string, checked on Maven Central 2027-01-01.
+          Re-check that when jqassistant.version moves again.
+        -->
+        <neo4j.version>5.26.20</neo4j.version>
+        <!--
+          bin/run-jqa-cycle, bin/jqa-nightly (JQA_MVN_VERSION) and
+          bin/build-maven-lines (LINES_MVN_VERSION): the SDKman Maven the
+          jQAssistant stages run on. A 3.x line on purpose; see those scripts.
+        -->
+        <jqa.maven.version>3.9.16</jqa.maven.version>
     </properties>
 
     <dependencies>
@@ -53,6 +68,19 @@
             <groupId>com.gradle</groupId>
             <artifactId>develocity-maven-extension</artifactId>
             <version>${develocity.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.neo4j</groupId>
+            <artifactId>neo4j</artifactId>
+            <version>${neo4j.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.maven</groupId>
+            <artifactId>apache-maven</artifactId>
+            <version>${jqa.maven.version}</version>
+            <type>pom</type>
             <scope>provided</scope>
         </dependency>
     </dependencies>
