@@ -175,10 +175,13 @@ except OSError:
     # variant is a release", it does not abort the mail.
     released_parts = []
 
-# NOTE: this keeps the awk's trailing space (printf "%s " per variant, and
-# bash's $(...) strips only trailing NEWLINES). It is visible in the footer as
-# "(m3-9 m3-10 m4-rc7 )". Preserved deliberately for byte compatibility.
-released = "".join(released_parts)
+# The awk built this with printf "%s " per variant and bash's $(...) strips
+# only trailing NEWLINES, so every nightly mail since the footer was added has
+# read "(m3-9 m3-10 m4-rc7 )" with a space before the paren. The port
+# reproduced that deliberately to prove byte-compatibility; with the awk gone
+# there is nothing left to be compatible with, so strip it. isrel is built
+# from .split(), which is unaffected either way.
+released = "".join(released_parts).strip()
 isrel = set(released.split())
 
 # ---------------------------------------------------------------------------
