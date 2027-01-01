@@ -467,9 +467,50 @@ else
   # run-compat-matrix reports finished reach the baseline, so the rest stay
   # "changed" and come back on the next tick, by then at the FRONT of the
   # order because they are the oldest.
+  # Rule (c) FIRST, deliberately, and on every round.
+  #
+  # It is the regression sweep, and the level-triggered half of the design:
+  # the oldest rows get re-measured whatever colour they are, so cell age is
+  # bounded by throughput rather than by luck.
+  #
+  # Rules (a) and (b) are EDGE-triggered -- a component commit, a Maven move
+  # -- and now that the fingerprint is committed on every round that ran,
+  # each edge fires exactly once. A cell no edge ever reaches would otherwise
+  # keep its measurement for ever, which is the state the table was found in
+  # on 2027-01-01: 625 of 627 green cells flagged stale, the oldest red ones
+  # dated 2026-10-27, 125 of 657 measurable cells older than 30 days and the
+  # oldest measurement 2026-10-08.
+  #
+  # A GREEN cell on a component nobody has committed to since October is the
+  # worst case of all: nothing about it looks wrong, and no edge will ever
+  # fire for it.
+  #
+  # Last would be useless. A round is routinely cut short -- by the nightly,
+  # by a stop, by the next tick finding the lock held -- and with (a) and (b)
+  # able to claim COMPAT_ROW_BUDGET rows each, a truncated round would never
+  # get here. That is the same starvation this rule exists to prevent, just
+  # one level up. So the small bounded slice goes first and the backlog
+  # yields to it: COMPAT_REFRESH_ROWS rows against (a)+(b)'s 2 x
+  # COMPAT_ROW_BUDGET, 6 against 24 by default.
+  rc_rows=""
+  if [[ "${COMPAT_REFRESH_ROWS}" -gt 0 ]]; then
+    rc_rows=$(components_by_age "${all_components}" "${all_variants}")
+    rc_rows=$(head_rows "${rc_rows}" "${COMPAT_REFRESH_ROWS}")
+    if [[ -n "${rc_rows// /}" ]]; then
+      echo "compat-tick: rule (c) -> [${rc_rows% }] x all variants (oldest rows, regression sweep)"
+      built_any=true
+      VARIANTS="${all_variants}" PROJECTS="${rc_rows}" \
+        MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
+      [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
+    fi
+  fi
+
   ra=""
   if [[ -n "${changed_components// /}" ]]; then
-    ra_all=$(components_by_age "${changed_components}" "${all_variants}")
+    # Minus whatever rule (c) just re-measured: those rows are fresh as of a
+    # moment ago, so spending (a)'s budget on them again would be pure waste.
+    ra_all=$(list_minus "${changed_components}" "${rc_rows:-}")
+    ra_all=$(components_by_age "${ra_all}" "${all_variants}")
     ra=$(head_rows "${ra_all}" "${COMPAT_ROW_BUDGET}")
   fi
   # An EMPTY project list is not "build nothing": common-functions.sh reads
@@ -490,49 +531,13 @@ else
   # already took), same ordering and same cap.
   # Not after a yield: the machine was just handed to the nightly.
   if [[ "${round_rc}" -ne 75 && -n "${changed_variants// /}" ]]; then
-    rb=$(list_minus "${all_components}" "${changed_components}")
+    rb=$(list_minus "${all_components}" "${changed_components} ${rc_rows:-}")
     rb=$(components_by_age "${rb}" "${changed_variants}")
     rb=$(head_rows "${rb}" "${COMPAT_ROW_BUDGET}")
     if [[ -n "${rb// /}" ]]; then
       echo "compat-tick: rule (b) -> [${rb% }] x [${changed_variants% }] (oldest first)"
       built_any=true
       VARIANTS="${changed_variants}" PROJECTS="${rb}" \
-        MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
-      [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
-    fi
-  fi
-
-  # Rule (c): nothing changed -- re-measure the oldest rows anyway.
-  #
-  # This is what makes the table converge instead of merely stopping its
-  # regression. Rules (a) and (b) are EDGE-triggered: they fire when a HEAD or
-  # a Maven moves, and now that the fingerprint is committed every round (see
-  # below) each edge fires exactly once. A cell no edge-triggered round ever
-  # reached would then keep its old measurement for ever -- which is precisely
-  # the state the table was found in on 2027-01-01, with 625 of 627 green cells
-  # stale and the oldest red ones dated 2026-10-27. Rule (c) is the
-  # level-triggered half: whatever is oldest gets re-measured on every quiet
-  # tick, so cell age is bounded by throughput rather than by luck.
-  # Runs on EVERY round, not only a quiet one. It was gated on "nothing else
-  # built", which sounds conservative and is the opposite: on 2027-01-01 the
-  # change set was 107 of 116 components, so rules (a) and (b) would have
-  # fired for roughly nine consecutive rounds and the refresh would not have
-  # started for days. The cells that need it most are precisely the ones no
-  # rule reaches -- a GREEN cell on a component nobody has committed to since
-  # October is where a regression hides, because nothing about it looks wrong
-  # and no edge ever fires for it.
-  #
-  # Rows already built by (a) or (b) this round are subtracted, so the slice
-  # is extra coverage and never repeated work.
-  if [[ "${round_rc}" -ne 75 && "${COMPAT_REFRESH_ROWS}" -gt 0 ]]; then
-    rc_rows=$(components_by_age "${all_components}" "${all_variants}")
-    rc_rows=$(list_minus "${rc_rows}" "${ra:-} ${rb:-}")
-    rc_rows=$(components_by_age "${rc_rows}" "${all_variants}")
-    rc_rows=$(head_rows "${rc_rows}" "${COMPAT_REFRESH_ROWS}")
-    if [[ -n "${rc_rows// /}" ]]; then
-      echo "compat-tick: rule (c) -> [${rc_rows% }] x all variants (oldest rows, regression sweep)"
-      built_any=true
-      VARIANTS="${all_variants}" PROJECTS="${rc_rows}" \
         MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
       [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
     fi
