@@ -548,3 +548,606 @@ jqa-cycle-261027-050530-15303	2026-10-27 06:11:21	github	api_walks	12
 jqa-cycle-261027-050530-15303	2026-10-27 06:11:21	github	coverage_warnings	3
 jqa-cycle-261027-050530-15303	2026-10-27 06:11:21	cycle	store_kib	4241720
 jqa-cycle-261027-061130-23513	2026-10-27 06:14:57	cycle	store_kib	4241720
+jqa-cycle-261027-210510-6302	2026-10-28 01:06:43	build	projects_done	46
+jqa-cycle-261027-210510-6302	2026-10-28 01:06:43	build	projects_failed	2
+jqa-cycle-261027-210510-6302	2026-10-28 01:06:43	build	projects_total	46
+jqa-cycle-261028-010726-69430	2026-10-28 02:49:18	scan	projects_done	115
+jqa-cycle-261028-010726-69430	2026-10-28 02:49:18	scan	projects_failed	99
+jqa-cycle-261028-010726-69430	2026-10-28 02:49:18	scan	projects_total	122
+jqa-cycle-261028-024938-87824	2026-10-28 12:12:58	github	repos_scanned	112
+jqa-cycle-261028-024938-87824	2026-10-28 12:12:58	github	api_walks	276
+jqa-cycle-261028-024938-87824	2026-10-28 12:12:58	github	coverage_warnings	63
+jqa-cycle-261030-102816-54104	2026-10-30 16:27:51	build	projects_done	103
+jqa-cycle-261030-102816-54104	2026-10-30 16:27:51	build	projects_failed	3
+jqa-cycle-261030-102816-54104	2026-10-30 16:27:51	build	projects_total	105
+jqa-cycle-261030-162836-16839	2026-10-30 21:16:39	scan	projects_done	115
+jqa-cycle-261030-162836-16839	2026-10-30 21:16:39	scan	projects_failed	0
+0
+jqa-cycle-261030-162836-16839	2026-10-30 21:16:39	scan	projects_total	122
+jqa-cycle-261030-211702-58176	2026-10-30 21:18:02	github	repos_scanned	1
+jqa-cycle-261030-211702-58176	2026-10-30 21:18:02	github	api_walks	0
+0
+jqa-cycle-261030-211702-58176	2026-10-30 21:18:02	github	coverage_warnings	0
+0
+jqa-cycle-261031-210230-96134	2026-11-01 01:13:44	build	projects_done	115
+jqa-cycle-261031-210230-96134	2026-11-01 01:13:44	build	projects_failed	4
+jqa-cycle-261031-210230-96134	2026-11-01 01:13:44	build	projects_total	122
+jqa-cycle-261101-011455-46778	2026-11-01 05:24:34	scan	projects_done	115
+jqa-cycle-261101-011455-46778	2026-11-01 05:24:34	scan	projects_failed	0
+0
+jqa-cycle-261101-011455-46778	2026-11-01 05:24:34	scan	projects_total	122
+jqa-cycle-261101-052514-82202	2026-11-01 05:27:37	github	repos_scanned	1
+jqa-cycle-261101-052514-82202	2026-11-01 05:27:37	github	api_walks	0
+0
+jqa-cycle-261101-052514-82202	2026-11-01 05:27:37	github	coverage_warnings	0
+0
+jqa-cycle-261101-210239-69650	2026-11-02 01:26:54	build	projects_done	104
+jqa-cycle-261101-210239-69650	2026-11-02 01:26:54	build	projects_failed	4
+jqa-cycle-261101-210239-69650	2026-11-02 01:26:54	build	projects_total	106
+jqa-cycle-261102-012735-20098	2026-11-02 05:36:33	scan	projects_done	115
+jqa-cycle-261102-012735-20098	2026-11-02 05:36:33	scan	projects_failed	0
+0
+jqa-cycle-261102-012735-20098	2026-11-02 05:36:33	scan	projects_total	122
+jqa-cycle-261102-053652-55801	2026-11-02 05:38:03	github	repos_scanned	1
+jqa-cycle-261102-053652-55801	2026-11-02 05:38:03	github	api_walks	0
+0
+jqa-cycle-261102-053652-55801	2026-11-02 05:38:03	github	coverage_warnings	0
+0
+jqa-cycle-261102-210249-51539	2026-11-03 02:50:02	build	projects_done	104
+jqa-cycle-261102-210249-51539	2026-11-03 02:50:02	build	projects_failed	4
+jqa-cycle-261102-210249-51539	2026-11-03 02:50:02	build	projects_total	106
+jqa-cycle-261103-025056-11329	2026-11-03 08:35:54	scan	projects_done	115
+jqa-cycle-261103-025056-11329	2026-11-03 08:35:54	scan	projects_failed	0
+0
+jqa-cycle-261103-025056-11329	2026-11-03 08:35:54	scan	projects_total	122
+jqa-cycle-261103-083612-86512	2026-11-03 08:38:03	github	repos_scanned	1
+jqa-cycle-261103-083612-86512	2026-11-03 08:38:03	github	api_walks	0
+0
+jqa-cycle-261103-083612-86512	2026-11-03 08:38:03	github	coverage_warnings	0
+0
+jqa-cycle-261103-210251-88133	2026-11-04 01:56:33	build	projects_done	104
+jqa-cycle-261103-210251-88133	2026-11-04 01:56:33	build	projects_failed	4
+jqa-cycle-261103-210251-88133	2026-11-04 01:56:33	build	projects_total	106
+jqa-cycle-261104-015715-41384	2026-11-04 06:40:56	scan	projects_done	115
+jqa-cycle-261104-015715-41384	2026-11-04 06:40:56	scan	projects_failed	0
+0
+jqa-cycle-261104-015715-41384	2026-11-04 06:40:56	scan	projects_total	122
+jqa-cycle-261104-064131-84090	2026-11-04 06:42:51	github	repos_scanned	1
+jqa-cycle-261104-064131-84090	2026-11-04 06:42:51	github	api_walks	0
+0
+jqa-cycle-261104-064131-84090	2026-11-04 06:42:51	github	coverage_warnings	0
+0
+jqa-cycle-261104-210241-27163	2026-11-05 02:09:52	build	projects_done	104
+jqa-cycle-261104-210241-27163	2026-11-05 02:09:52	build	projects_failed	5
+jqa-cycle-261104-210241-27163	2026-11-05 02:09:52	build	projects_total	106
+jqa-cycle-261105-021040-82180	2026-11-05 07:20:33	scan	projects_done	115
+jqa-cycle-261105-021040-82180	2026-11-05 07:20:33	scan	projects_failed	0
+0
+jqa-cycle-261105-021040-82180	2026-11-05 07:20:33	scan	projects_total	122
+jqa-cycle-261105-072110-24429	2026-11-05 07:22:47	github	repos_scanned	1
+jqa-cycle-261105-072110-24429	2026-11-05 07:22:47	github	api_walks	0
+0
+jqa-cycle-261105-072110-24429	2026-11-05 07:22:47	github	coverage_warnings	0
+0
+jqa-cycle-261105-210238-48930	2026-11-06 01:58:33	build	projects_done	105
+jqa-cycle-261105-210238-48930	2026-11-06 01:58:33	build	projects_failed	4
+jqa-cycle-261105-210238-48930	2026-11-06 01:58:33	build	projects_total	107
+jqa-cycle-261106-015932-5610	2026-11-06 06:57:02	scan	projects_done	115
+jqa-cycle-261106-015932-5610	2026-11-06 06:57:02	scan	projects_failed	0
+0
+jqa-cycle-261106-015932-5610	2026-11-06 06:57:02	scan	projects_total	122
+jqa-cycle-261106-065721-51131	2026-11-06 06:58:15	github	repos_scanned	1
+jqa-cycle-261106-065721-51131	2026-11-06 06:58:15	github	api_walks	0
+0
+jqa-cycle-261106-065721-51131	2026-11-06 06:58:15	github	coverage_warnings	0
+0
+jqa-cycle-261106-210224-61567	2026-11-07 01:50:21	build	projects_done	107
+jqa-cycle-261106-210224-61567	2026-11-07 01:50:21	build	projects_failed	5
+jqa-cycle-261106-210224-61567	2026-11-07 01:50:21	build	projects_total	109
+jqa-cycle-261107-015059-20562	2026-11-07 07:16:55	scan	projects_done	115
+jqa-cycle-261107-015059-20562	2026-11-07 07:16:55	scan	projects_failed	0
+0
+jqa-cycle-261107-015059-20562	2026-11-07 07:16:55	scan	projects_total	122
+jqa-cycle-261107-071713-68773	2026-11-07 07:18:01	github	repos_scanned	1
+jqa-cycle-261107-071713-68773	2026-11-07 07:18:01	github	api_walks	0
+0
+jqa-cycle-261107-071713-68773	2026-11-07 07:18:01	github	coverage_warnings	0
+0
+jqa-cycle-261107-210234-3614	2026-11-08 02:27:39	build	projects_done	107
+jqa-cycle-261107-210234-3614	2026-11-08 02:27:39	build	projects_failed	5
+jqa-cycle-261107-210234-3614	2026-11-08 02:27:39	build	projects_total	109
+jqa-cycle-261108-022850-67339	2026-11-08 07:56:02	scan	projects_done	115
+jqa-cycle-261108-022850-67339	2026-11-08 07:56:02	scan	projects_failed	0
+0
+jqa-cycle-261108-022850-67339	2026-11-08 07:56:02	scan	projects_total	122
+jqa-cycle-261108-075635-17658	2026-11-08 07:57:49	github	repos_scanned	1
+jqa-cycle-261108-075635-17658	2026-11-08 07:57:49	github	api_walks	0
+0
+jqa-cycle-261108-075635-17658	2026-11-08 07:57:49	github	coverage_warnings	0
+0
+jqa-cycle-261108-210243-73882	2026-11-09 03:20:49	build	projects_done	115
+jqa-cycle-261108-210243-73882	2026-11-09 03:20:49	build	projects_failed	4
+jqa-cycle-261108-210243-73882	2026-11-09 03:20:49	build	projects_total	122
+jqa-cycle-261109-032224-47322	2026-11-09 09:25:19	scan	projects_done	115
+jqa-cycle-261109-032224-47322	2026-11-09 09:25:19	scan	projects_failed	0
+0
+jqa-cycle-261109-032224-47322	2026-11-09 09:25:19	scan	projects_total	122
+jqa-cycle-261109-092549-10032	2026-11-09 09:27:31	github	repos_scanned	1
+jqa-cycle-261109-092549-10032	2026-11-09 09:27:31	github	api_walks	0
+0
+jqa-cycle-261109-092549-10032	2026-11-09 09:27:31	github	coverage_warnings	0
+0
+jqa-cycle-261109-210235-20130	2026-11-10 03:13:40	build	projects_done	112
+jqa-cycle-261109-210235-20130	2026-11-10 03:13:40	build	projects_failed	4
+jqa-cycle-261109-210235-20130	2026-11-10 03:13:40	build	projects_total	114
+jqa-cycle-261110-031507-1679	2026-11-10 10:27:55	scan	projects_done	116
+jqa-cycle-261110-031507-1679	2026-11-10 10:27:55	scan	projects_failed	0
+0
+jqa-cycle-261110-031507-1679	2026-11-10 10:27:55	scan	projects_total	122
+jqa-cycle-261110-102829-76059	2026-11-10 10:30:19	github	repos_scanned	1
+jqa-cycle-261110-102829-76059	2026-11-10 10:30:19	github	api_walks	0
+0
+jqa-cycle-261110-102829-76059	2026-11-10 10:30:19	github	coverage_warnings	0
+0
+jqa-cycle-261110-210440-7847	2026-11-11 03:46:32	build	projects_done	112
+jqa-cycle-261110-210440-7847	2026-11-11 03:46:32	build	projects_failed	4
+jqa-cycle-261110-210440-7847	2026-11-11 03:46:32	build	projects_total	114
+jqa-cycle-261111-034755-93008	2026-11-11 10:36:45	scan	projects_done	116
+jqa-cycle-261111-034755-93008	2026-11-11 10:36:45	scan	projects_failed	0
+0
+jqa-cycle-261111-034755-93008	2026-11-11 10:36:45	scan	projects_total	122
+jqa-cycle-261111-103730-98623	2026-11-11 10:39:52	github	repos_scanned	1
+jqa-cycle-261111-103730-98623	2026-11-11 10:39:52	github	api_walks	0
+0
+jqa-cycle-261111-103730-98623	2026-11-11 10:39:52	github	coverage_warnings	0
+0
+jqa-cycle-261111-210259-16222	2026-11-12 04:17:12	build	projects_done	112
+jqa-cycle-261111-210259-16222	2026-11-12 04:17:12	build	projects_failed	5
+jqa-cycle-261111-210259-16222	2026-11-12 04:17:12	build	projects_total	114
+jqa-cycle-261112-041828-10548	2026-11-12 12:52:04	scan	projects_done	116
+jqa-cycle-261112-041828-10548	2026-11-12 12:52:04	scan	projects_failed	0
+0
+jqa-cycle-261112-041828-10548	2026-11-12 12:52:04	scan	projects_total	122
+jqa-cycle-261112-125243-94910	2026-11-12 12:54:12	github	repos_scanned	1
+jqa-cycle-261112-125243-94910	2026-11-12 12:54:12	github	api_walks	0
+0
+jqa-cycle-261112-125243-94910	2026-11-12 12:54:12	github	coverage_warnings	0
+0
+jqa-cycle-261112-210257-61807	2026-11-13 04:15:25	build	projects_done	113
+jqa-cycle-261112-210257-61807	2026-11-13 04:15:25	build	projects_failed	5
+jqa-cycle-261112-210257-61807	2026-11-13 04:15:25	build	projects_total	115
+jqa-cycle-261113-041641-54390	2026-11-13 10:38:50	scan	projects_done	116
+jqa-cycle-261113-041641-54390	2026-11-13 10:38:50	scan	projects_failed	0
+0
+jqa-cycle-261113-041641-54390	2026-11-13 10:38:50	scan	projects_total	122
+jqa-cycle-261113-103941-62728	2026-11-13 10:41:54	github	repos_scanned	1
+jqa-cycle-261113-103941-62728	2026-11-13 10:41:54	github	api_walks	0
+0
+jqa-cycle-261113-103941-62728	2026-11-13 10:41:54	github	coverage_warnings	0
+0
+jqa-cycle-261113-210239-62620	2026-11-14 02:45:00	build	projects_done	114
+jqa-cycle-261113-210239-62620	2026-11-14 02:45:00	build	projects_failed	4
+jqa-cycle-261113-210239-62620	2026-11-14 02:45:00	build	projects_total	116
+jqa-cycle-261114-024605-39900	2026-11-14 08:04:43	scan	projects_done	116
+jqa-cycle-261114-024605-39900	2026-11-14 08:04:43	scan	projects_failed	0
+0
+jqa-cycle-261114-024605-39900	2026-11-14 08:04:43	scan	projects_total	122
+jqa-cycle-261114-080513-1082	2026-11-14 08:06:27	github	repos_scanned	1
+jqa-cycle-261114-080513-1082	2026-11-14 08:06:27	github	api_walks	0
+0
+jqa-cycle-261114-080513-1082	2026-11-14 08:06:27	github	coverage_warnings	0
+0
+jqa-cycle-261114-210639-85471	2026-11-15 02:58:56	build	projects_done	114
+jqa-cycle-261114-210639-85471	2026-11-15 02:58:56	build	projects_failed	4
+jqa-cycle-261114-210639-85471	2026-11-15 02:58:56	build	projects_total	116
+jqa-cycle-261115-025947-68616	2026-11-15 08:36:56	scan	projects_done	116
+jqa-cycle-261115-025947-68616	2026-11-15 08:36:56	scan	projects_failed	0
+0
+jqa-cycle-261115-025947-68616	2026-11-15 08:36:56	scan	projects_total	122
+jqa-cycle-261115-083726-31515	2026-11-15 08:38:37	github	repos_scanned	1
+jqa-cycle-261115-083726-31515	2026-11-15 08:38:37	github	api_walks	0
+0
+jqa-cycle-261115-083726-31515	2026-11-15 08:38:37	github	coverage_warnings	0
+0
+jqa-cycle-261115-210225-77440	2026-11-16 04:15:34	build	projects_done	114
+jqa-cycle-261115-210225-77440	2026-11-16 04:15:34	build	projects_failed	4
+jqa-cycle-261115-210225-77440	2026-11-16 04:15:34	build	projects_total	116
+jqa-cycle-261116-041648-75937	2026-11-16 10:54:06	scan	projects_done	116
+jqa-cycle-261116-041648-75937	2026-11-16 10:54:06	scan	projects_failed	0
+0
+jqa-cycle-261116-041648-75937	2026-11-16 10:54:06	scan	projects_total	122
+jqa-cycle-261116-105419-51949	2026-11-16 10:55:52	github	repos_scanned	1
+jqa-cycle-261116-105419-51949	2026-11-16 10:55:52	github	api_walks	0
+0
+jqa-cycle-261116-105419-51949	2026-11-16 10:55:52	github	coverage_warnings	0
+0
+jqa-cycle-261116-210335-29068	2026-11-17 04:13:50	build	projects_done	116
+jqa-cycle-261116-210335-29068	2026-11-17 04:13:50	build	projects_failed	5
+jqa-cycle-261116-210335-29068	2026-11-17 04:13:50	build	projects_total	122
+jqa-cycle-261117-041445-22630	2026-11-17 11:23:23	scan	projects_done	116
+jqa-cycle-261117-041445-22630	2026-11-17 11:23:23	scan	projects_failed	0
+0
+jqa-cycle-261117-041445-22630	2026-11-17 11:23:23	scan	projects_total	122
+jqa-cycle-261117-112356-4936	2026-11-17 11:25:30	github	repos_scanned	1
+jqa-cycle-261117-112356-4936	2026-11-17 11:25:30	github	api_walks	0
+0
+jqa-cycle-261117-112356-4936	2026-11-17 11:25:30	github	coverage_warnings	0
+0
+jqa-cycle-261117-210438-73152	2026-11-18 04:31:51	build	projects_done	114
+jqa-cycle-261117-210438-73152	2026-11-18 04:31:51	build	projects_failed	4
+jqa-cycle-261117-210438-73152	2026-11-18 04:31:51	build	projects_total	116
+jqa-cycle-261118-043320-86374	2026-11-18 11:34:14	scan	projects_done	116
+jqa-cycle-261118-043320-86374	2026-11-18 11:34:14	scan	projects_failed	0
+0
+jqa-cycle-261118-043320-86374	2026-11-18 11:34:14	scan	projects_total	122
+jqa-cycle-261118-113455-90372	2026-11-18 11:36:43	github	repos_scanned	1
+jqa-cycle-261118-113455-90372	2026-11-18 11:36:43	github	api_walks	0
+0
+jqa-cycle-261118-113455-90372	2026-11-18 11:36:43	github	coverage_warnings	0
+0
+jqa-cycle-261118-210406-59359	2026-11-19 04:52:14	build	projects_done	114
+jqa-cycle-261118-210406-59359	2026-11-19 04:52:14	build	projects_failed	5
+jqa-cycle-261118-210406-59359	2026-11-19 04:52:14	build	projects_total	116
+jqa-cycle-261119-045336-61720	2026-11-19 12:09:49	scan	projects_done	116
+jqa-cycle-261119-045336-61720	2026-11-19 12:09:49	scan	projects_failed	0
+0
+jqa-cycle-261119-045336-61720	2026-11-19 12:09:49	scan	projects_total	122
+jqa-cycle-261119-121017-36184	2026-11-19 12:12:10	github	repos_scanned	1
+jqa-cycle-261119-121017-36184	2026-11-19 12:12:10	github	api_walks	0
+0
+jqa-cycle-261119-121017-36184	2026-11-19 12:12:10	github	coverage_warnings	0
+0
+jqa-cycle-261119-210411-85867	2026-11-20 05:26:42	build	projects_done	114
+jqa-cycle-261119-210411-85867	2026-11-20 05:26:42	build	projects_failed	5
+jqa-cycle-261119-210411-85867	2026-11-20 05:26:42	build	projects_total	116
+jqa-cycle-261120-052837-12685	2026-11-20 13:13:36	scan	projects_done	116
+jqa-cycle-261120-052837-12685	2026-11-20 13:13:36	scan	projects_failed	0
+0
+jqa-cycle-261120-052837-12685	2026-11-20 13:13:36	scan	projects_total	122
+jqa-cycle-261120-131418-4216	2026-11-20 13:16:40	github	repos_scanned	1
+jqa-cycle-261120-131418-4216	2026-11-20 13:16:40	github	api_walks	0
+0
+jqa-cycle-261120-131418-4216	2026-11-20 13:16:40	github	coverage_warnings	0
+0
+jqa-cycle-261120-210602-37941	2026-11-21 04:52:08	build	projects_done	114
+jqa-cycle-261120-210602-37941	2026-11-21 04:52:08	build	projects_failed	4
+jqa-cycle-261120-210602-37941	2026-11-21 04:52:08	build	projects_total	116
+jqa-cycle-261121-045358-37877	2026-11-21 12:05:20	scan	projects_done	116
+jqa-cycle-261121-045358-37877	2026-11-21 12:05:20	scan	projects_failed	0
+0
+jqa-cycle-261121-045358-37877	2026-11-21 12:05:20	scan	projects_total	122
+jqa-cycle-261121-120605-13938	2026-11-21 12:08:48	github	repos_scanned	1
+jqa-cycle-261121-120605-13938	2026-11-21 12:08:48	github	api_walks	0
+0
+jqa-cycle-261121-120605-13938	2026-11-21 12:08:48	github	coverage_warnings	0
+0
+jqa-cycle-261121-210317-74891	2026-11-22 03:59:51	build	projects_done	114
+jqa-cycle-261121-210317-74891	2026-11-22 03:59:51	build	projects_failed	4
+jqa-cycle-261121-210317-74891	2026-11-22 03:59:51	build	projects_total	116
+jqa-cycle-261122-040052-64024	2026-11-22 10:54:03	scan	projects_done	116
+jqa-cycle-261122-040052-64024	2026-11-22 10:54:03	scan	projects_failed	0
+0
+jqa-cycle-261122-040052-64024	2026-11-22 10:54:03	scan	projects_total	122
+jqa-cycle-261122-105455-41323	2026-11-22 10:56:42	github	repos_scanned	1
+jqa-cycle-261122-105455-41323	2026-11-22 10:56:42	github	api_walks	0
+0
+jqa-cycle-261122-105455-41323	2026-11-22 10:56:42	github	coverage_warnings	0
+0
+jqa-cycle-261122-210242-21994	2026-11-23 04:18:55	build	projects_done	114
+jqa-cycle-261122-210242-21994	2026-11-23 04:18:55	build	projects_failed	4
+jqa-cycle-261122-210242-21994	2026-11-23 04:18:55	build	projects_total	116
+jqa-cycle-261123-041948-17322	2026-11-23 11:13:36	scan	projects_done	116
+jqa-cycle-261123-041948-17322	2026-11-23 11:13:36	scan	projects_failed	0
+0
+jqa-cycle-261123-041948-17322	2026-11-23 11:13:36	scan	projects_total	122
+jqa-cycle-261123-111410-91557	2026-11-23 11:17:08	github	repos_scanned	1
+jqa-cycle-261123-111410-91557	2026-11-23 11:17:08	github	api_walks	0
+0
+jqa-cycle-261123-111410-91557	2026-11-23 11:17:08	github	coverage_warnings	0
+0
+jqa-cycle-261123-211717-84574	2026-11-24 04:53:11	build	projects_done	114
+jqa-cycle-261123-211717-84574	2026-11-24 04:53:11	build	projects_failed	5
+jqa-cycle-261123-211717-84574	2026-11-24 04:53:11	build	projects_total	116
+jqa-cycle-261124-045453-85993	2026-11-24 11:21:45	scan	projects_done	116
+jqa-cycle-261124-045453-85993	2026-11-24 11:21:45	scan	projects_failed	0
+0
+jqa-cycle-261124-045453-85993	2026-11-24 11:21:45	scan	projects_total	122
+jqa-cycle-261124-112159-58203	2026-11-24 11:23:07	github	repos_scanned	1
+jqa-cycle-261124-112159-58203	2026-11-24 11:23:07	github	api_walks	0
+0
+jqa-cycle-261124-112159-58203	2026-11-24 11:23:07	github	coverage_warnings	0
+0
+jqa-cycle-261124-210242-37041		build	projects_done	16
+jqa-cycle-261124-210242-37041		build	projects_failed	3
+jqa-cycle-261124-210242-37041		build	projects_total	122
+jqa-cycle-261125-212143-65266	2026-11-26 04:57:22	build	projects_done	116
+jqa-cycle-261125-212143-65266	2026-11-26 04:57:22	build	projects_failed	5
+jqa-cycle-261125-212143-65266	2026-11-26 04:57:22	build	projects_total	122
+jqa-cycle-261126-045912-44331	2026-11-26 13:00:00	scan	projects_done	116
+jqa-cycle-261126-045912-44331	2026-11-26 13:00:00	scan	projects_failed	0
+0
+jqa-cycle-261126-045912-44331	2026-11-26 13:00:00	scan	projects_total	122
+jqa-cycle-261126-130035-6053	2026-11-26 13:02:03	github	repos_scanned	1
+jqa-cycle-261126-130035-6053	2026-11-26 13:02:03	github	api_walks	0
+0
+jqa-cycle-261126-130035-6053	2026-11-26 13:02:03	github	coverage_warnings	0
+0
+jqa-cycle-261126-210329-70972	2026-11-27 03:47:28	build	projects_done	114
+jqa-cycle-261126-210329-70972	2026-11-27 03:47:28	build	projects_failed	4
+jqa-cycle-261126-210329-70972	2026-11-27 03:47:28	build	projects_total	116
+jqa-cycle-261127-034833-40969	2026-11-27 11:36:44	scan	projects_done	116
+jqa-cycle-261127-034833-40969	2026-11-27 11:36:44	scan	projects_failed	0
+0
+jqa-cycle-261127-034833-40969	2026-11-27 11:36:44	scan	projects_total	122
+jqa-cycle-261127-113737-4353	2026-11-27 11:40:17	github	repos_scanned	1
+jqa-cycle-261127-113737-4353	2026-11-27 11:40:17	github	api_walks	0
+0
+jqa-cycle-261127-113737-4353	2026-11-27 11:40:17	github	coverage_warnings	0
+0
+jqa-cycle-261127-211407-65396	2026-11-28 05:03:23	build	projects_done	114
+jqa-cycle-261127-211407-65396	2026-11-28 05:03:23	build	projects_failed	4
+jqa-cycle-261127-211407-65396	2026-11-28 05:03:23	build	projects_total	116
+jqa-cycle-261128-050511-45687	2026-11-28 13:49:51	scan	projects_done	116
+jqa-cycle-261128-050511-45687	2026-11-28 13:49:51	scan	projects_failed	0
+0
+jqa-cycle-261128-050511-45687	2026-11-28 13:49:51	scan	projects_total	122
+jqa-cycle-261128-135037-18373	2026-11-28 13:53:01	github	repos_scanned	1
+jqa-cycle-261128-135037-18373	2026-11-28 13:53:01	github	api_walks	0
+0
+jqa-cycle-261128-135037-18373	2026-11-28 13:53:01	github	coverage_warnings	0
+0
+jqa-cycle-261128-211629-95534	2026-11-29 06:52:45	build	projects_done	114
+jqa-cycle-261128-211629-95534	2026-11-29 06:52:45	build	projects_failed	5
+jqa-cycle-261128-211629-95534	2026-11-29 06:52:45	build	projects_total	116
+jqa-cycle-261129-065420-90732	2026-11-29 15:23:07	scan	projects_done	116
+jqa-cycle-261129-065420-90732	2026-11-29 15:23:07	scan	projects_failed	0
+0
+jqa-cycle-261129-065420-90732	2026-11-29 15:23:07	scan	projects_total	122
+jqa-cycle-261129-152348-55726	2026-11-29 15:26:03	github	repos_scanned	1
+jqa-cycle-261129-152348-55726	2026-11-29 15:26:03	github	api_walks	0
+0
+jqa-cycle-261129-152348-55726	2026-11-29 15:26:03	github	coverage_warnings	0
+0
+jqa-cycle-261129-210236-51248	2026-11-30 05:47:00	build	projects_done	114
+jqa-cycle-261129-210236-51248	2026-11-30 05:47:00	build	projects_failed	6
+jqa-cycle-261129-210236-51248	2026-11-30 05:47:00	build	projects_total	116
+jqa-cycle-261130-054828-38789	2026-11-30 15:59:44	scan	projects_done	116
+jqa-cycle-261130-054828-38789	2026-11-30 15:59:44	scan	projects_failed	0
+0
+jqa-cycle-261130-054828-38789	2026-11-30 15:59:44	scan	projects_total	122
+jqa-cycle-261130-160029-19303	2026-11-30 16:02:42	github	repos_scanned	1
+jqa-cycle-261130-160029-19303	2026-11-30 16:02:42	github	api_walks	0
+0
+jqa-cycle-261130-160029-19303	2026-11-30 16:02:42	github	coverage_warnings	0
+0
+jqa-cycle-261130-210657-26248	2026-12-01 05:53:12	build	projects_done	114
+jqa-cycle-261130-210657-26248	2026-12-01 05:53:12	build	projects_failed	6
+jqa-cycle-261130-210657-26248	2026-12-01 05:53:12	build	projects_total	116
+jqa-cycle-261201-055455-12674		scan	projects_done	68
+jqa-cycle-261201-055455-12674		scan	projects_failed	0
+0
+jqa-cycle-261201-055455-12674		scan	projects_total	122
+jqa-cycle-261215-081058-69109	2026-12-15 11:15:43	build	projects_done	116
+jqa-cycle-261215-081058-69109	2026-12-15 11:15:43	build	projects_failed	5
+jqa-cycle-261215-081058-69109	2026-12-15 11:15:43	build	projects_total	122
+jqa-cycle-261215-111724-20565	2026-12-15 14:47:15	scan	projects_done	116
+jqa-cycle-261215-111724-20565	2026-12-15 14:47:15	scan	projects_failed	0
+0
+jqa-cycle-261215-111724-20565	2026-12-15 14:47:15	scan	projects_total	122
+jqa-cycle-261215-144729-61275	2026-12-15 14:48:16	github	repos_scanned	1
+jqa-cycle-261215-144729-61275	2026-12-15 14:48:16	github	api_walks	0
+0
+jqa-cycle-261215-144729-61275	2026-12-15 14:48:16	github	coverage_warnings	0
+0
+jqa-cycle-261215-210833-47272	2026-12-16 00:43:25	build	projects_done	114
+jqa-cycle-261215-210833-47272	2026-12-16 00:43:25	build	projects_failed	5
+jqa-cycle-261215-210833-47272	2026-12-16 00:43:25	build	projects_total	116
+jqa-cycle-261216-004347-14288	2026-12-16 03:53:12	scan	projects_done	116
+jqa-cycle-261216-004347-14288	2026-12-16 03:53:12	scan	projects_failed	0
+0
+jqa-cycle-261216-004347-14288	2026-12-16 03:53:12	scan	projects_total	122
+jqa-cycle-261216-035324-46678	2026-12-16 03:54:09	github	repos_scanned	1
+jqa-cycle-261216-035324-46678	2026-12-16 03:54:09	github	api_walks	0
+0
+jqa-cycle-261216-035324-46678	2026-12-16 03:54:09	github	coverage_warnings	0
+0
+jqa-cycle-261216-211328-99851	2026-12-17 01:36:54	build	projects_done	114
+jqa-cycle-261216-211328-99851	2026-12-17 01:36:54	build	projects_failed	5
+jqa-cycle-261216-211328-99851	2026-12-17 01:36:54	build	projects_total	116
+jqa-cycle-261217-013735-72877	2026-12-17 05:26:47	scan	projects_done	116
+jqa-cycle-261217-013735-72877	2026-12-17 05:26:47	scan	projects_failed	0
+0
+jqa-cycle-261217-013735-72877	2026-12-17 05:26:47	scan	projects_total	122
+jqa-cycle-261217-052700-74817	2026-12-17 05:27:46	github	repos_scanned	1
+jqa-cycle-261217-052700-74817	2026-12-17 05:27:46	github	api_walks	0
+0
+jqa-cycle-261217-052700-74817	2026-12-17 05:27:46	github	coverage_warnings	0
+0
+jqa-cycle-261217-210301-51314	2026-12-18 00:12:45	build	projects_done	114
+jqa-cycle-261217-210301-51314	2026-12-18 00:12:45	build	projects_failed	5
+jqa-cycle-261217-210301-51314	2026-12-18 00:12:45	build	projects_total	116
+jqa-cycle-261218-001335-880	2026-12-18 03:29:05	scan	projects_done	116
+jqa-cycle-261218-001335-880	2026-12-18 03:29:05	scan	projects_failed	0
+0
+jqa-cycle-261218-001335-880	2026-12-18 03:29:05	scan	projects_total	122
+jqa-cycle-261218-032917-37041	2026-12-18 03:30:02	github	repos_scanned	1
+jqa-cycle-261218-032917-37041	2026-12-18 03:30:02	github	api_walks	0
+0
+jqa-cycle-261218-032917-37041	2026-12-18 03:30:02	github	coverage_warnings	0
+0
+jqa-cycle-261218-210303-17932	2026-12-19 00:26:29	build	projects_done	114
+jqa-cycle-261218-210303-17932	2026-12-19 00:26:29	build	projects_failed	5
+jqa-cycle-261218-210303-17932	2026-12-19 00:26:29	build	projects_total	116
+jqa-cycle-261219-002654-69953	2026-12-19 04:13:15	scan	projects_done	116
+jqa-cycle-261219-002654-69953	2026-12-19 04:13:15	scan	projects_failed	0
+0
+jqa-cycle-261219-002654-69953	2026-12-19 04:13:15	scan	projects_total	122
+jqa-cycle-261219-041324-16925	2026-12-19 04:14:08	github	repos_scanned	1
+jqa-cycle-261219-041324-16925	2026-12-19 04:14:08	github	api_walks	0
+0
+jqa-cycle-261219-041324-16925	2026-12-19 04:14:08	github	coverage_warnings	0
+0
+jqa-cycle-261219-210642-50673	2026-12-20 01:09:56	build	projects_done	114
+jqa-cycle-261219-210642-50673	2026-12-20 01:09:56	build	projects_failed	5
+jqa-cycle-261219-210642-50673	2026-12-20 01:09:56	build	projects_total	117
+jqa-cycle-261220-011026-14058	2026-12-20 04:20:45	scan	projects_done	116
+jqa-cycle-261220-011026-14058	2026-12-20 04:20:45	scan	projects_failed	0
+0
+jqa-cycle-261220-011026-14058	2026-12-20 04:20:45	scan	projects_total	122
+jqa-cycle-261220-042056-52208	2026-12-20 04:21:36	github	repos_scanned	1
+jqa-cycle-261220-042056-52208	2026-12-20 04:21:36	github	api_walks	0
+0
+jqa-cycle-261220-042056-52208	2026-12-20 04:21:36	github	coverage_warnings	0
+0
+jqa-cycle-261220-213321-89814	2026-12-21 04:23:27	build	projects_done	114
+jqa-cycle-261220-213321-89814	2026-12-21 04:23:27	build	projects_failed	5
+jqa-cycle-261220-213321-89814	2026-12-21 04:23:27	build	projects_total	117
+jqa-cycle-261221-042428-19638	2026-12-21 09:28:04	scan	projects_done	116
+jqa-cycle-261221-042428-19638	2026-12-21 09:28:04	scan	projects_failed	0
+0
+jqa-cycle-261221-042428-19638	2026-12-21 09:28:04	scan	projects_total	122
+jqa-cycle-261221-092833-74623	2026-12-21 09:30:01	github	repos_scanned	1
+jqa-cycle-261221-092833-74623	2026-12-21 09:30:01	github	api_walks	0
+0
+jqa-cycle-261221-092833-74623	2026-12-21 09:30:01	github	coverage_warnings	0
+0
+jqa-cycle-261221-210258-93059	2026-12-22 02:16:24	build	projects_done	114
+jqa-cycle-261221-210258-93059	2026-12-22 02:16:24	build	projects_failed	5
+jqa-cycle-261221-210258-93059	2026-12-22 02:16:24	build	projects_total	117
+jqa-cycle-261222-021800-60710	2026-12-22 07:17:46	scan	projects_done	116
+jqa-cycle-261222-021800-60710	2026-12-22 07:17:46	scan	projects_failed	0
+0
+jqa-cycle-261222-021800-60710	2026-12-22 07:17:46	scan	projects_total	122
+jqa-cycle-261222-071808-19981	2026-12-22 07:19:22	github	repos_scanned	1
+jqa-cycle-261222-071808-19981	2026-12-22 07:19:22	github	api_walks	0
+0
+jqa-cycle-261222-071808-19981	2026-12-22 07:19:22	github	coverage_warnings	0
+0
+jqa-cycle-261222-210222-77523	2026-12-23 01:48:04	build	projects_done	116
+jqa-cycle-261222-210222-77523	2026-12-23 01:48:04	build	projects_failed	5
+jqa-cycle-261222-210222-77523	2026-12-23 01:48:04	build	projects_total	122
+jqa-cycle-261223-014913-43715	2026-12-23 06:15:14	scan	projects_done	116
+jqa-cycle-261223-014913-43715	2026-12-23 06:15:14	scan	projects_failed	0
+0
+jqa-cycle-261223-014913-43715	2026-12-23 06:15:14	scan	projects_total	122
+jqa-cycle-261223-061528-94512	2026-12-23 06:16:27	github	repos_scanned	1
+jqa-cycle-261223-061528-94512	2026-12-23 06:16:27	github	api_walks	0
+0
+jqa-cycle-261223-061528-94512	2026-12-23 06:16:27	github	coverage_warnings	0
+0
+jqa-cycle-261223-210239-91991	2026-12-24 01:26:35	build	projects_done	114
+jqa-cycle-261223-210239-91991	2026-12-24 01:26:35	build	projects_failed	7
+jqa-cycle-261223-210239-91991	2026-12-24 01:26:35	build	projects_total	117
+jqa-cycle-261224-012724-54537	2026-12-24 06:18:38	scan	projects_done	116
+jqa-cycle-261224-012724-54537	2026-12-24 06:18:38	scan	projects_failed	0
+0
+jqa-cycle-261224-012724-54537	2026-12-24 06:18:38	scan	projects_total	122
+jqa-cycle-261224-061908-4275	2026-12-24 06:20:07	github	repos_scanned	1
+jqa-cycle-261224-061908-4275	2026-12-24 06:20:07	github	api_walks	0
+0
+jqa-cycle-261224-061908-4275	2026-12-24 06:20:07	github	coverage_warnings	0
+0
+jqa-cycle-261224-212137-7318	2026-12-25 02:59:20	build	projects_done	114
+jqa-cycle-261224-212137-7318	2026-12-25 02:59:20	build	projects_failed	7
+jqa-cycle-261224-212137-7318	2026-12-25 02:59:20	build	projects_total	117
+jqa-cycle-261225-030017-9058	2026-12-25 07:36:47	scan	projects_done	116
+jqa-cycle-261225-030017-9058	2026-12-25 07:36:47	scan	projects_failed	0
+0
+jqa-cycle-261225-030017-9058	2026-12-25 07:36:47	scan	projects_total	122
+jqa-cycle-261225-073708-56959	2026-12-25 07:37:55	github	repos_scanned	1
+jqa-cycle-261225-073708-56959	2026-12-25 07:37:55	github	api_walks	0
+0
+jqa-cycle-261225-073708-56959	2026-12-25 07:37:55	github	coverage_warnings	0
+0
+jqa-cycle-261225-210225-20358	2026-12-26 01:37:27	build	projects_done	114
+jqa-cycle-261225-210225-20358	2026-12-26 01:37:27	build	projects_failed	7
+jqa-cycle-261225-210225-20358	2026-12-26 01:37:27	build	projects_total	117
+jqa-cycle-261226-013828-82885	2026-12-26 07:08:49	scan	projects_done	116
+jqa-cycle-261226-013828-82885	2026-12-26 07:08:49	scan	projects_failed	0
+0
+jqa-cycle-261226-013828-82885	2026-12-26 07:08:49	scan	projects_total	122
+jqa-cycle-261226-070921-40489	2026-12-26 07:10:33	github	repos_scanned	1
+jqa-cycle-261226-070921-40489	2026-12-26 07:10:33	github	api_walks	0
+0
+jqa-cycle-261226-070921-40489	2026-12-26 07:10:33	github	coverage_warnings	0
+0
+jqa-cycle-261226-210251-91783	2026-12-27 01:52:48	build	projects_done	114
+jqa-cycle-261226-210251-91783	2026-12-27 01:52:48	build	projects_failed	7
+jqa-cycle-261226-210251-91783	2026-12-27 01:52:48	build	projects_total	117
+jqa-cycle-261227-015410-60804	2026-12-27 06:05:50	scan	projects_done	116
+jqa-cycle-261227-015410-60804	2026-12-27 06:05:50	scan	projects_failed	0
+0
+jqa-cycle-261227-015410-60804	2026-12-27 06:05:50	scan	projects_total	122
+jqa-cycle-261227-060613-2677	2026-12-27 06:07:07	github	repos_scanned	1
+jqa-cycle-261227-060613-2677	2026-12-27 06:07:07	github	api_walks	0
+0
+jqa-cycle-261227-060613-2677	2026-12-27 06:07:07	github	coverage_warnings	0
+0
+jqa-cycle-261227-210241-68057	2026-12-28 01:25:18	build	projects_done	114
+jqa-cycle-261227-210241-68057	2026-12-28 01:25:18	build	projects_failed	7
+jqa-cycle-261227-210241-68057	2026-12-28 01:25:18	build	projects_total	117
+jqa-cycle-261228-012617-29138	2026-12-28 06:05:17	scan	projects_done	116
+jqa-cycle-261228-012617-29138	2026-12-28 06:05:17	scan	projects_failed	0
+0
+jqa-cycle-261228-012617-29138	2026-12-28 06:05:17	scan	projects_total	122
+jqa-cycle-261228-060550-78156	2026-12-28 06:06:52	github	repos_scanned	1
+jqa-cycle-261228-060550-78156	2026-12-28 06:06:52	github	api_walks	0
+0
+jqa-cycle-261228-060550-78156	2026-12-28 06:06:52	github	coverage_warnings	0
+0
+jqa-cycle-261228-211216-20554	2026-12-29 01:11:07	build	projects_done	114
+jqa-cycle-261228-211216-20554	2026-12-29 01:11:07	build	projects_failed	7
+jqa-cycle-261228-211216-20554	2026-12-29 01:11:07	build	projects_total	117
+jqa-cycle-261229-011148-78906	2026-12-29 04:19:47	scan	projects_done	116
+jqa-cycle-261229-011148-78906	2026-12-29 04:19:47	scan	projects_failed	0
+0
+jqa-cycle-261229-011148-78906	2026-12-29 04:19:47	scan	projects_total	122
+jqa-cycle-261229-042000-17751	2026-12-29 04:20:39	github	repos_scanned	1
+jqa-cycle-261229-042000-17751	2026-12-29 04:20:39	github	api_walks	0
+0
+jqa-cycle-261229-042000-17751	2026-12-29 04:20:39	github	coverage_warnings	0
+0
+jqa-cycle-261229-211824-26854	2026-12-30 04:14:05	build	projects_done	114
+jqa-cycle-261229-211824-26854	2026-12-30 04:14:05	build	projects_failed	9
+jqa-cycle-261229-211824-26854	2026-12-30 04:14:05	build	projects_total	117
+jqa-cycle-261229-211824-26854	2026-12-30 04:14:05	cycle	store_kib	3817752
+jqa-cycle-261230-041536-67811	2026-12-30 09:01:17	scan	projects_done	116
+jqa-cycle-261230-041536-67811	2026-12-30 09:01:17	scan	projects_failed	0
+0
+jqa-cycle-261230-041536-67811	2026-12-30 09:01:17	scan	projects_total	122
+jqa-cycle-261230-041536-67811	2026-12-30 09:01:17	cycle	store_kib	3817752
+jqa-cycle-261230-090140-22089	2026-12-30 09:02:48	github	repos_scanned	1
+jqa-cycle-261230-090140-22089	2026-12-30 09:02:48	github	api_walks	0
+0
+jqa-cycle-261230-090140-22089	2026-12-30 09:02:48	github	coverage_warnings	0
+0
+jqa-cycle-261230-090140-22089	2026-12-30 09:02:48	cycle	store_kib	3817752
+jqa-cycle-261230-211549-21894	2026-12-31 03:41:16	build	projects_done	116
+jqa-cycle-261230-211549-21894	2026-12-31 03:41:16	build	projects_failed	7
+jqa-cycle-261230-211549-21894	2026-12-31 03:41:16	build	projects_total	122
+jqa-cycle-261230-211549-21894	2026-12-31 03:41:16	cycle	store_kib	3819628
+jqa-cycle-261231-034302-11483	2026-12-31 09:19:04	scan	projects_done	116
+jqa-cycle-261231-034302-11483	2026-12-31 09:19:04	scan	projects_failed	0
+0
+jqa-cycle-261231-034302-11483	2026-12-31 09:19:04	scan	projects_total	122
+jqa-cycle-261231-034302-11483	2026-12-31 09:19:04	cycle	store_kib	3819628
+jqa-cycle-261231-091926-70942	2026-12-31 09:20:13	github	repos_scanned	1
+jqa-cycle-261231-091926-70942	2026-12-31 09:20:13	github	api_walks	0
+0
+jqa-cycle-261231-091926-70942	2026-12-31 09:20:13	github	coverage_warnings	0
+0
+jqa-cycle-261231-091926-70942	2026-12-31 09:20:13	cycle	store_kib	3819628
+jqa-cycle-261231-114920-29814	2026-12-31 18:22:50	build	projects_done	114
+jqa-cycle-261231-114920-29814	2026-12-31 18:22:50	build	projects_failed	8
+jqa-cycle-261231-114920-29814	2026-12-31 18:22:50	build	projects_total	117
+jqa-cycle-261231-114920-29814	2026-12-31 18:22:50	cycle	store_kib	4128244
+jqa-cycle-261231-182404-87124	2027-01-01 00:10:12	scan	projects_done	116
+jqa-cycle-261231-182404-87124	2027-01-01 00:10:12	scan	projects_failed	0
+0
+jqa-cycle-261231-182404-87124	2027-01-01 00:10:12	scan	projects_total	122
+jqa-cycle-261231-182404-87124	2027-01-01 00:10:12	cycle	store_kib	4128244
+jqa-cycle-270101-001056-61562	2027-01-01 03:18:00	github	repos_scanned	112
+jqa-cycle-270101-001056-61562	2027-01-01 03:18:00	github	api_walks	93
+jqa-cycle-270101-001056-61562	2027-01-01 03:18:00	github	coverage_warnings	67
+jqa-cycle-270101-001056-61562	2027-01-01 03:18:00	cycle	store_kib	4128244
+jqa-cycle-270101-031811-92579	2027-01-01 03:21:49	cycle	store_kib	4128244
