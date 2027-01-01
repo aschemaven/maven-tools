@@ -144,3 +144,39 @@ mimir.daemon.autostart=false
 
 That pins the sandbox's Mimir to the *outer* basedir and forbids it from starting a daemon of its own.
 maven-tools never activates that profile, so none of it applies to the forks it poisons through `.mvn/extensions.xml`.
+
+== Confirmed on Linux as well (2027-01-01)
+
+The failure is not macOS-specific, which matters because the first analysis was
+done entirely on macOS and a maintainer would reasonably ask.
+
+[source,bash]
+----
+docker run --rm -v "$PWD":/repro:ro maven:3.9-eclipse-temurin-21 \
+  bash /repro/reproduce.sh -w /tmp/mr1
+----
+
+Environment: Debian (the `maven:3.9-eclipse-temurin-21` image), Linux
+7.0.14-linuxkit aarch64, Apache Maven 3.9.16, Temurin 21.
+Result: reproduced, exit 1 after *63 s* -- the same figure as macOS.
+
+The Linux run settles the cause from the daemon's own log rather than by
+inference, because a fresh container has no pre-existing daemon and therefore
+cannot hit the lock-contention variant:
+
+....
+[main] INFO ...daemon.Daemon -   Socket: /root/.mimir/mimir-socket
+....
+
+while the client waited on `/tmp/mr1/userhome/.mimir/mimir-socket`, and
+`/root/.mimir/mimir-socket` is present afterwards as a socket (`srwxr-xr-x`)
+while the sandbox has none.
+
+NOTE: The 104-byte socket-path warning in the script is the macOS
+`sockaddr_un` limit. Linux allows 108, so the check is merely conservative
+there, not wrong.
+
+One thing the container run clarifies that the macOS run obscured: the
+`daemon-<version>.log` inside the *sandbox* basedir is the spawned daemon's
+redirected stdout, not evidence that the daemon used that basedir. The
+`Socket:` line inside it is what says which basedir it really used.
