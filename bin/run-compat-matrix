@@ -143,8 +143,32 @@ yield_marker="${lock}/yielded"
 # Asking the process table, not the nightly's lock directory: that lock has no
 # pid file, so a nightly killed by a signal leaves it behind and the matrix
 # would yield to a job that is not running -- forever.
+# The nightly's LOCK, not a pgrep of its path. "pgrep -f bin/jqa-nightly"
+# matches any process whose command line merely mentions that string: a tail
+# on its log, a grep, an editor, an ssh command typed to look at it. Each such
+# bystander made the very next cell set the yield marker, so the round exited
+# 75 after one cell, compat-tick kept its change set, and nothing advanced.
+#
+# Measured 2027-01-01: the nightly had finished at 03:28 and succeeded, yet
+# the 05:43 and 07:29 rounds both logged "jqa-nightly is running -- yielding
+# after this cell" and built one cell each. The check was demonstrated false
+# by running it: the only match was the diagnostic shell asking the question.
+#
+# This is why the matrix stood still. compat-tick's variant fingerprint is
+# written only by a round that RAN, a component folds into the baseline only
+# when its row finishes, and a round that yields after one cell does neither
+# -- so every tick re-derived the same full change set and never consumed it.
+# var/tick-variants.tsv did not exist at all.
+#
+# compat-tick::nightly_running has always used the lock. jqa-nightly's own
+# comment says "compat-tick yields to this same lock". This is the one place
+# that did not, so make it agree: a lock directory whose pid is gone is stale,
+# not busy, exactly as the matrix treats its own.
 nightly_active() {
-  pgrep -f 'bin/jqa-nightly' >/dev/null 2>&1
+  local lp
+  [[ -d "${root}/.jqa-nightly.lock" ]] || return 1
+  lp=$(cat "${root}/.jqa-nightly.lock/pid" 2>/dev/null || echo "")
+  [[ -n "${lp}" ]] && kill -0 "${lp}" 2>/dev/null
 }
 should_yield() {
   [[ "${MATRIX_YIELD}" == "true" ]] || return 1
