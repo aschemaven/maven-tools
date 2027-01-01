@@ -26,7 +26,14 @@
 
 # Resolved from this file's own location, so a caller needs no variables of
 # its own and it does not matter where it was invoked from.
-_pom_properties_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)
+#
+# "CDPATH= cd" and not a bare cd: when CDPATH is set -- and godestorm's login
+# profile sets it -- cd PRINTS the directory it resolved, so $(cd .. && pwd)
+# captures the path twice and every lookup silently falls back to its literal.
+# Measured there 2027-01-01, where this returned the repo root twice over
+# while working fine on the other machine. bin/install-maven-dist already
+# guards the same way.
+_pom_properties_root=$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)
 
 # pom_property <property-name> [fallback]
 pom_property() {
