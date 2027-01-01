@@ -38,6 +38,36 @@ if [[ ${#variants[@]} -eq 0 ]]; then
   exit 1
 fi
 
+# Drop rows the cell files know about but the checkout does not.
+#
+# A project that leaves the repo manifest keeps its last cells on disk for
+# ever: nothing deletes them, and no run can ever refresh them. The same goes
+# for an experiment that wrote cells under a namespace of its own, as the
+# October 2026 A/B measurement did under ab-a/ and ab-b/. Rendered, such a row
+# is indistinguishable from a live one -- on 2027-01-01 there were 21 of them
+# carrying 25 red cells, a third of all the red in the table, among them two of
+# the five rows that were red across every single column.
+#
+# Defensive in both directions, on purpose:
+#   * no project.list (a render-only host that has synced cells but no
+#     checkout) -> keep every row, because there the list says nothing about
+#     what is live;
+#   * _4x/ is the Deliverable 3 worktree namespace and has no manifest entry
+#     by design, so it is always kept.
+render_live_rows() {
+  local plist="${root}/${MAVEN_PROJECTS_DIR:-maven}/.repo/project.list"
+  if [[ ! -s "${plist}" ]]; then cat; return 0; fi
+  awk -v plist="${plist}" '
+    FILENAME == plist { if ($0 !~ /^[[:space:]]*(#|$)/) live[$1] = 1; next }
+    { if ($0 ~ /^_4x\// || ($0 in live)) print; else dropped++ }
+    END {
+      if (dropped)
+        printf "compat-render: %d orphaned row(s) hidden (cells on disk, no checkout)\n", \
+               dropped > "/dev/stderr"
+    }
+  ' "${plist}" -
+}
+
 # Union of all projects that have at least one cell, sorted.
 projects=()
 while IFS= read -r _proj; do
@@ -47,7 +77,7 @@ done < <(
     d="${root}/variants/${v}/cells"
     [[ -d "${d}" ]] && find "${d}" -name '*.json' 2>/dev/null \
       | sed -E "s#^${d}/##; s#\.json\$##"
-  done | sort -u
+  done | sort -u | render_live_rows
 )
 
 # Variant restriction, read locally. compat-render is deliberately
