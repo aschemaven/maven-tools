@@ -158,7 +158,16 @@ awk -F'\t' \
     next
   }
   FILENAME == nbf { nonbuild[$1] = 1; next }
-  FILENAME == curf { state[$1 SUBSEP $2] = $3; when[$1 SUBSEP $2] = $4; next }
+  FILENAME == curf {
+    state[$1 SUBSEP $2] = $3; when[$1 SUBSEP $2] = $4
+    # The _4x/ worktree namespace has no manifest entry by design, so its
+    # cells would otherwise be invisible here while compat-render shows them.
+    # Pick them up from the cells themselves, once each, and report them like
+    # any other row. None exist yet; this is so the first one is not silently
+    # dropped from the mail.
+    if ($2 ~ /^_4x\// && !($2 in extra)) { extra[$2] = 1; pord[++np] = $2 }
+    next
+  }
   FILENAME == snapf { pstate[$1 SUBSEP $2] = $3; pstreak[$1 SUBSEP $2] = $4 + 0; next }
   END {
     for (i = 1; i <= np; i++) {

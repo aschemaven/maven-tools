@@ -33,6 +33,18 @@
 #
 # The cost of not having Mimir here is a cold Central cache for these builds.
 # Against 1:16 h of guaranteed failure that is not a trade-off.
+#
+# THIS IS A WORKAROUND, NOT A DIAGNOSIS. Why Mimir cannot start a daemon in a
+# throwaway user home is not established, and an entry that only says "turned
+# it off" becomes the answer by default. The analysis that is still owed --
+# what is measured, which hypothesis is already refuted (the sockaddr_un
+# socket-path one: 95 bytes against a 104-byte limit, so not that), what to
+# reproduce, and why the PT1M-with-no-log failure mode may be worth reporting
+# to maveniverse/mimir even if the misuse is ours -- is in
+#   ~/wrk/maven/maven-bugfixing/queue/
+#     mimir-daemon-pt1m-in-sandboxed-user-home-2027-01-01.adoc
+# Re-check it before treating this file as settled, and before upgrading
+# Mimir: the build log already says 0.13.0 is out and we run 0.12.0.
 core/maven-4.0.x
 core/3.x/its-3
 
