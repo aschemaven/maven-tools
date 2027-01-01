@@ -351,9 +351,14 @@ classify_log() {
 }
 
 # Run-scoped cache of "which commit is this variant's Maven built from".
-# Under var/ because variants/ is the cell store and this is not a cell.
-mvn_commit_dir="${root}/var/run-compat-matrix-$$/mvn-commit"
-trap 'rm -rf "${root}/var/run-compat-matrix-$$"' EXIT
+#
+# Inside the lock directory, which is the only per-run directory here that is
+# already cleaned up properly: release_lock removes it on EXIT, TERM and INT,
+# and a run killed outright leaves it to be cleared as a stale lock by the
+# next run. A sibling under var/ would survive a SIGKILL for ever instead.
+# MATRIX_PRINT_ORDER takes no lock, but it also writes no cell, so it never
+# reads this.
+mvn_commit_dir="${lock:-}/mvn-commit"
 
 # Ensure every requested variant is materialised up-front (sequentially, in the
 # main shell) so concurrent rows below never race on creating variants/<v>/.
@@ -371,9 +376,11 @@ for variant in "${matrix_variants[@]}"; do
   #
   # A file and not an array: bash 3.2 has no associative arrays, and the rows
   # run in subshells, so a plain variable set here would not reach them.
-  mkdir -p "${mvn_commit_dir}"
-  mvn_dist_commit "$(variant_mvn "${variant}")" \
-    > "${mvn_commit_dir}/${variant//\//_}" 2>/dev/null || true
+  if [[ -n "${lock:-}" ]]; then
+    mkdir -p "${mvn_commit_dir}"
+    mvn_dist_commit "$(variant_mvn "${variant}")" \
+      > "${mvn_commit_dir}/${variant//\//_}" 2>/dev/null || true
+  fi
 done
 
 # Build one component's whole ROW (across all variants, sequentially). This is
