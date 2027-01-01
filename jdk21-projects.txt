@@ -34,3 +34,22 @@ misc/dist-tool   25
 # 537 goals, 534 executed BUILD SUCCESS with -Denforcer.skip=true), but the
 # enforcer pin stands until upstream relaxes it.
 core/resolver
+
+# The plugin ships a multi-release JAR: src/main/java24/ overrides the
+# java.lang.classfile users, and the project's own enforcer execution
+# (enforce-java-build-version, pom.xml:250) therefore pins the BUILD JDK to
+# [24,) so those sources can always be compiled with -release 24. Main sources
+# still target 17, so this is a build-time requirement only -- it says nothing
+# about which JDK the plugin runs on.
+#
+# On JDK 21 the build dies in validate after ~11s:
+#   Detected JDK .../21.0.9-tem is version 21.0.9 which is not in the allowed
+#   range [24,).
+# That is what made the plugin red on m4-40x and m4-41x. No JDK 24 is
+# installed, and 25 satisfies [24,), so pin 25 as for misc/dist-tool.
+#
+# Unlike the two entries above, this pin comes from the project's own pom
+# rather than a shared parent: 90 poms here inherit maven-plugins/maven-parent
+# 50, and none of the others carries the requirement. So it is one row, not
+# the leading edge of a reactor-wide JDK bump.
+plugins/core-4/maven-compiler-plugin   25
