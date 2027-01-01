@@ -287,20 +287,46 @@ sort -o "${current_vars}" "${current_vars}"
 # Doing it here, from a file on disk, is what makes it survive. Nothing that
 # runs after the round can be relied on: a launchd bootout kills the whole
 # process tree, and that is also how an operator stops a runaway round.
+# The fold also prunes components that have left the repo manifest. Nothing
+# else ever removes a key, so retired components sit in the baseline for good:
+# on 2027-01-01 it still carried shared/shared-incremental, shared/shared-io,
+# shared/verifier and studies/maven-ci-extension, the same retired paths whose
+# orphaned CELLS had to be archived by hand the same morning.
+#
+# Keyed on project.list, NOT on whether the directory exists: a repo sync can
+# leave a checkout missing for a while (var/sync-incomplete records exactly
+# that), and pruning on absence would throw away the baseline of every
+# component a partial sync had not restored yet -- turning a sync hiccup into
+# a full rebuild. Manifest membership is the durable signal, which is the same
+# rule compat-render filters its rows by.
 if [[ -s "${done_log}" ]]; then
   _base="${heads_state}"; [[ -r "${_base}" ]] || _base=/dev/null
-  if awk -F'\t' -v donef="${done_log}" '
+  _plist="${maven_dir}/.repo/project.list"
+  [[ -s "${_plist}" ]] || _plist=""
+  if awk -F'\t' -v donef="${done_log}" -v plist="${_plist}" '
+       plist != "" && FILENAME == plist {
+         if ($0 !~ /^[[:space:]]*(#|$)/) { split($0, f, /[[:space:]]+/); live[f[1]] = 1 }
+         next
+       }
        FILENAME == donef { d[$1] = $2; next }
-       { if ($1 in d) { printf "%s\t%s\n", $1, d[$1]; delete d[$1] } else print }
-       END { for (k in d) printf "%s\t%s\n", k, d[k] }
-     ' "${done_log}" "${_base}" | sort > "${heads_state}.$$"; then
+       function keep(k) { return (plist == "" || (k in live)) }
+       { if ($1 in d) { if (keep($1)) printf "%s\t%s\n", $1, d[$1]; delete d[$1] }
+         else if (keep($1)) print
+         else dropped++ }
+       END {
+         for (k in d) if (keep(k)) printf "%s\t%s\n", k, d[k]
+         if (dropped)
+           printf "compat-tick: pruned %d retired component(s) from the head baseline\n", \
+                  dropped > "/dev/stderr"
+       }
+     ' ${_plist:+"${_plist}"} "${done_log}" "${_base}" | sort > "${heads_state}.$$"; then
     mv -f "${heads_state}.$$" "${heads_state}"
     echo "compat-tick: carried over $(wc -l < "${done_log}" | tr -d ' ') component(s) finished by the previous round"
   else
     rm -f "${heads_state}.$$"
   fi
   rm -f "${done_log}"
-  unset _base
+  unset _base _plist
 fi
 
 prev_heads="${heads_state}"; [[ -r "${prev_heads}" ]] || prev_heads=/dev/null
