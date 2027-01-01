@@ -2,9 +2,11 @@
 # the rest of the reactor runs on a lower JDK (typically 17 for Maven 4 core
 # compatibility -- the Maven 4 CI matrix is ['17', '21', '25']).
 #
-# For listed projects, exec_mvn sets JAVA_HOME to ${JDK21_HOME} (default
-# ~/.sdkman/candidates/java/21.0.10-tem; override via env). One project per
-# line. Comments starting with `#` and blank lines are ignored.
+# Format per line: "<project> [<jdk-major>]". Without a second field the
+# project gets 21 and JAVA_HOME points at ${JDK21_HOME} (default: the newest
+# installed 21.x Temurin; override via env). With one, exec_mvn resolves that
+# major through SDKman instead. Comments starting with `#` and blank lines are
+# ignored.
 #
 # Override the whole list at runtime with JDK21_PROJECTS="..." (or set
 # JDK21_PROJECTS="" to disable per-project overrides entirely).
@@ -16,7 +18,15 @@
 # only implements AutoCloseable from JDK 21 (JDK-8304165). Slawek bumped
 # the project to Java 21 in commit ea72221 (2024-10-31, "internally used
 # project so we can use the newer JDK"), so this is intentional.
-misc/dist-tool
+#
+# Raised to 25 since: the enforcer pin is now [25,), and on JDK 21 the build
+# dies in validate --
+#   Detected JDK .../21.0.9-tem is version 21.0.9 which is not in the allowed
+#   range [25,).
+# -- which is what made misc/dist-tool red in all six matrix columns on
+# 2026-12-19. A row red in EVERY column is by construction not a finding about
+# any Maven version; it fails before Maven version can matter.
+misc/dist-tool   25
 
 # Build enforces [21,) on minimalJavaBuildVersion (pom.xml:123, introduced
 # by Tamas Cservenak in commit d96c0848 of PR #398 alongside MRESOLVER-455).

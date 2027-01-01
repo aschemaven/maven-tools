@@ -180,6 +180,27 @@ get_flaky_retry_count() {
   echo "${count}"
 }
 
+# Look up the per-project JDK major version from jdk21-projects.txt. Lines may
+# carry an optional second field, e.g. "misc/dist-tool 25"; without one the
+# project gets 21, which is what every line meant before the field existed.
+#
+# The file is still called jdk21-projects.txt: renaming it would have to be
+# done in the same commit on every machine that has a checkout, and the name
+# describes the common case correctly. The second field is for the projects
+# that moved on -- misc/dist-tool raised its enforcer pin from [21,) to [25,)
+# some time between 2026-06-21 and 2026-12-19, which is why it was red in all
+# six matrix columns: the build died in validate, before Maven version could
+# make any difference.
+get_project_jdk() {
+  local project="$1"
+  local file="${root}/jdk21-projects.txt"
+  local major="21" n
+  [[ -r "${file}" ]] || { echo "${major}"; return; }
+  n=$(awk -v p="${project}" '$1 == p {print $2; exit}' "${file}" 2>/dev/null)
+  [[ "${n}" =~ ^[0-9]+$ ]] && major="${n}"
+  echo "${major}"
+}
+
 # Look up per-project extra Maven CLI arguments from extra-mvn-args.txt.
 # Format per line: "<project> <arg1> [<arg2> ...]". Returns the rest of
 # the line (everything after the project name) or an empty string.
@@ -899,14 +920,30 @@ exec_mvn() {
     opts="${opts} ${extra_args}"
   fi
 
-  # Per-project JDK21 override (independent of variant mechanism). For the
-  # handful of projects whose source code or build enforcement requires
-  # Java 21 while the rest of the reactor runs on a lower JDK.
-  local proj_javahome=""
+  # Per-project JDK override (independent of the variant mechanism). For the
+  # handful of projects whose source code or build enforcement requires a
+  # newer JDK than the rest of the reactor runs on. The major comes from the
+  # optional second field in jdk21-projects.txt and defaults to 21.
+  #
+  # JDK21_HOME is still honoured for major 21, so an operator who points it
+  # somewhere specific keeps that; anything else is resolved the same way
+  # JDK21_HOME itself is, by find_java_home, rather than pinned to a literal
+  # patch level that rots on the next install.
+  local proj_javahome="" proj_jdk=""
   for j21p in ${JDK21_PROJECTS:-}; do
     if [[ "${project}" == "${j21p}" ]]; then
-      proj_javahome="${JDK21_HOME}"
-      ext="${ext} (JDK 21)"
+      proj_jdk=$(get_project_jdk "${project}")
+      if [[ "${proj_jdk}" == "21" ]]; then
+        proj_javahome="${JDK21_HOME}"
+      else
+        proj_javahome=$(find_java_home "${proj_jdk}")
+      fi
+      if [[ -z "${proj_javahome}" ]]; then
+        echo "WARNING: ${project} wants JDK ${proj_jdk} but no such SDKman candidate is installed;" >&2
+        echo "         building it on the default JDK, which is what it is pinned against" >&2
+      else
+        ext="${ext} (JDK ${proj_jdk})"
+      fi
       break
     fi
   done
