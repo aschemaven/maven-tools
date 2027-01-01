@@ -44,8 +44,11 @@ set -eu -o pipefail
 #                    "nothing happened" mails a day and be filtered away within
 #                    a week.
 #   COMPAT_ROW_BUDGET   max components a single round rebuilds (default 12)
-#   COMPAT_REFRESH_ROWS max components rule (c) refreshes when nothing
-#                       changed (default 6; 0 disables rule (c))
+#   COMPAT_REFRESH_ROWS max components rule (c) re-measures on EVERY round,
+#                       oldest first and on top of whatever (a) and (b) built
+#                       (default 6; 0 disables rule (c)). This is the
+#                       regression sweep: it is the only rule that reaches a
+#                       green cell nobody has committed to.
 #   PARALLEL_JOBS    forwarded to run-compat-matrix
 #   PROJECTS, MAVEN_PROJECTS_DIR, VARIANTS: as for run-compat-matrix.
 
@@ -510,11 +513,25 @@ else
   # stale and the oldest red ones dated 2026-10-27. Rule (c) is the
   # level-triggered half: whatever is oldest gets re-measured on every quiet
   # tick, so cell age is bounded by throughput rather than by luck.
-  if [[ "${round_rc}" -ne 75 && "${built_any}" == "false" && "${COMPAT_REFRESH_ROWS}" -gt 0 ]]; then
+  # Runs on EVERY round, not only a quiet one. It was gated on "nothing else
+  # built", which sounds conservative and is the opposite: on 2027-01-01 the
+  # change set was 107 of 116 components, so rules (a) and (b) would have
+  # fired for roughly nine consecutive rounds and the refresh would not have
+  # started for days. The cells that need it most are precisely the ones no
+  # rule reaches -- a GREEN cell on a component nobody has committed to since
+  # October is where a regression hides, because nothing about it looks wrong
+  # and no edge ever fires for it.
+  #
+  # Rows already built by (a) or (b) this round are subtracted, so the slice
+  # is extra coverage and never repeated work.
+  if [[ "${round_rc}" -ne 75 && "${COMPAT_REFRESH_ROWS}" -gt 0 ]]; then
     rc_rows=$(components_by_age "${all_components}" "${all_variants}")
+    rc_rows=$(list_minus "${rc_rows}" "${ra:-} ${rb:-}")
+    rc_rows=$(components_by_age "${rc_rows}" "${all_variants}")
     rc_rows=$(head_rows "${rc_rows}" "${COMPAT_REFRESH_ROWS}")
     if [[ -n "${rc_rows// /}" ]]; then
-      echo "compat-tick: rule (c) -> [${rc_rows% }] x all variants (oldest rows, nothing changed)"
+      echo "compat-tick: rule (c) -> [${rc_rows% }] x all variants (oldest rows, regression sweep)"
+      built_any=true
       VARIANTS="${all_variants}" PROJECTS="${rc_rows}" \
         MAVEN_PROJECTS_DIR="${MAVEN_PROJECTS_DIR}" "${dir}/run-compat-matrix" || round_rc=$?
       [[ "${round_rc}" -eq 0 || "${round_rc}" -eq 75 ]] || exit "${round_rc}"
