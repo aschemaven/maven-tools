@@ -144,6 +144,46 @@ select_mvn() {
   echo "mvn"
 }
 
+# Take the operator's personal tool tree OFF the PATH.
+#
+# launchd runs the harness as "bash -lc", so the LOGIN profile runs and
+# prepends ~/bin and ~/bin/local/bycvs -- about 190 personal scripts, some of
+# them from the 1990s, several of which shadow real commands. The plist's own
+# PATH is correct and is then overridden by the profile.
+#
+# This is not hypothetical tidiness. ~/bin/local/bycvs/stat is a perl wrapper
+# that dies with "Can't locate ctime.pl", so inside every scheduled
+# compat-tick BOTH "stat -f %m" and its "stat -c %Y" fallback failed and the
+# variant fingerprint's mtime silently became 0 -- visible as the ":0"
+# suffixes in var/tick-variants.tsv. The fingerprint degenerated to the
+# version string alone, so a Maven distribution REBUILT AT THE SAME VERSION
+# (exactly what install-maven-dist produces for the auto@ columns) never
+# changed it, and rule (b) never fired for it. An unsound signal, which is
+# the most expensive kind of bug this harness has.
+#
+# Also shadowed there: maven, gradle, groovy, m2, root, java2groovy. The
+# harness does not invoke those today; stripping the directory means it does
+# not matter if that changes. mvn, java, jq, git, repo, gh and the coreutils
+# all resolve correctly and are unaffected.
+#
+# Done in a bash loop rather than with tr/grep: this file is sourced by every
+# script here, and PATH must be sane BEFORE anything external is called.
+_cf_clean_path=""
+_cf_ifs="${IFS}"
+IFS=':'
+for _cf_p in ${PATH}; do
+  case "${_cf_p}" in
+    "${HOME}/bin"|"${HOME}/bin/"*) continue ;;
+  esac
+  _cf_clean_path="${_cf_clean_path}${_cf_clean_path:+:}${_cf_p}"
+done
+IFS="${_cf_ifs}"
+# Only adopt it if something survived; an empty PATH would be far worse than
+# a polluted one.
+[[ -n "${_cf_clean_path}" ]] && PATH="${_cf_clean_path}"
+export PATH
+unset _cf_clean_path _cf_ifs _cf_p
+
 # shellcheck disable=SC2034 disable=SC2154
 # root is used in other scripts, dir is injected by the caller
 root=$(readlink -f "${dir}/..")
