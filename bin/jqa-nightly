@@ -590,12 +590,23 @@ prune_stores() {
 # publish_metrics falls back to a local-only commit -- so the data branch would
 # simply stop arriving on GitHub without anyone noticing.
 #
-# macOS keeps the agent socket in the per-user launchd environment. Take it
-# from there when the shell did not provide one. Verified: with this socket and
-# an otherwise empty environment, github.com authenticates.
-if [[ -z "${SSH_AUTH_SOCK:-}" ]] && command -v launchctl >/dev/null 2>&1; then
-  _sock=$(launchctl getenv SSH_AUTH_SOCK 2>/dev/null) || _sock=""
-  [[ -n "${_sock}" ]] && export SSH_AUTH_SOCK="${_sock}"
+# macOS keeps the agent socket in the per-user launchd environment -- but only
+# while a GUI login session has published it there. On godestorm
+# "launchctl getenv SSH_AUTH_SOCK" has been empty since at least 2026-10-10, so
+# this fallback quietly did nothing: every run committed its metrics locally and
+# the push died, stranding three months of the data branch on the build host
+# (found and recovered 2027-01-01).
+#
+# The stable symlink ~/.ssh/.currentagent always points at the live agent, so
+# prefer it and keep launchctl as the backup. Require an actual socket in both
+# cases -- a dangling symlink or a stale launchd value is worse than none,
+# because it makes the check below pass and the push fail anyway.
+if [[ -z "${SSH_AUTH_SOCK:-}" || ! -S "${SSH_AUTH_SOCK}" ]]; then
+  _sock="${HOME}/.ssh/.currentagent"
+  if [[ ! -S "${_sock}" ]] && command -v launchctl >/dev/null 2>&1; then
+    _sock=$(launchctl getenv SSH_AUTH_SOCK 2>/dev/null) || _sock=""
+  fi
+  [[ -n "${_sock}" && -S "${_sock}" ]] && export SSH_AUTH_SOCK="${_sock}"
   unset _sock
 fi
 
@@ -632,7 +643,12 @@ publish_metrics() {
     if git push -q origin data >/dev/null 2>&1; then
       echo "[$(stamp)] metrics published to branch 'data'"
     else
-      echo "[$(stamp)] metrics committed locally; push to 'data' failed" >&2
+      # Say how far behind the remote now is. The previous message went to
+      # stderr and said nothing about scale, so a single failed push and a
+      # three-month backlog looked identical in the log.
+      local behind
+      behind=$(git rev-list --count origin/data..data 2>/dev/null || echo "?")
+      echo "[$(stamp)] push to 'data' failed; ${behind} commit(s) unpublished" >&2
     fi
   )
 }
