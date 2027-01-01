@@ -1,0 +1,42 @@
+# Projects that must be built WITHOUT our generated .mvn/extensions.xml.
+#
+#   <project path>
+#
+# exec_mvn normally drops a transient .mvn/extensions.xml into the component
+# root so every build gets Mimir (and Develocity when asked for). Maven looks
+# for .mvn/ by walking UP from the directory it is started in, which is what
+# makes the file work at all -- and what makes it leak.
+#
+# A component whose integration tests FORK Maven runs those forks from
+# directories underneath its own root: core-it-suite starts each IT in
+# its/core-it-suite/target/test-classes/<id>/. The nearest .mvn/ above that is
+# the one we generated, so the forked Maven loads Mimir too -- but with the
+# sandboxed user home the IT harness gives it. Mimir then tries to start its
+# daemon there, cannot, and spends PT1M failing:
+#
+#   [ERROR] Error enabling Mimir: java.io.IOException: Failed to start daemon
+#           in time PT1M; check daemon logs in
+#           its/core-it-suite/target/user-home/.mimir/daemon-0.12.0.log
+#
+# The daemon log does not exist, because the daemon never started. Each
+# affected IT burns 60-77 s on that timeout, enough of them overrun the
+# -Dsurefire.timeout=600 we set in extra-mvn-args.txt, and the cell dies with
+# "There was a timeout in the fork" after 1:16 h having measured nothing about
+# Maven.
+#
+# Measured 2027-01-01 by grepping every cell log for "Error enabling Mimir":
+# 50 logs under core/maven-4.0.x, 16 under core/3.x/its-3, and one stale log
+# under maven-remote-resources-plugin that a green run has since replaced.
+# Those two components are 9 of the 37 remaining red cells and 9.7 of the
+# 22.9 hours the red cells cost to re-measure -- 42% of the bill, for an
+# extension WE inject.
+#
+# The cost of not having Mimir here is a cold Central cache for these builds.
+# Against 1:16 h of guaranteed failure that is not a trade-off.
+core/maven-4.0.x
+core/3.x/its-3
+
+# core/maven is the long-standing case and keeps its reason: its bootstrap
+# build breaks with any build extension at all. It used to be hard-coded in
+# exec_mvn; it lives here now so there is one list and not two mechanisms.
+core/maven

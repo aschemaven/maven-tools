@@ -533,6 +533,12 @@ fi
 # rest of the reactor runs on a lower JDK -- e.g. misc/dist-tool depends on
 # HttpClient.AutoCloseable (JDK 21 source feature), and core/resolver
 # enforces [21,) on its build environment regardless of bytecode target.
+# Components that must never get our generated .mvn/extensions.xml. See
+# no-extensions-projects.txt for why a forking IT suite cannot have one.
+if [[ -z "${NO_EXTENSIONS_PROJECTS+x}" ]]; then
+  NO_EXTENSIONS_PROJECTS=$(read_project_list_file "${root}/no-extensions-projects.txt")
+fi
+
 if [[ -z "${JDK21_PROJECTS+x}" ]]; then
   JDK21_PROJECTS=$(read_project_list_file "${root}/jdk21-projects.txt")
 fi
@@ -870,8 +876,27 @@ exec_mvn() {
   local want_mimir="false" want_dev="false"
   [[ "${USE_MIMIR:-true}" == "true" ]] && want_mimir="true"
   [[ "${USE_DEVELOCITY:-false}" == "true" ]] && want_dev="true"
-  if [[ "${project}" == "core/maven" ]]; then
-    ext=" (no extension)"
+  local no_ext="false" nep
+  for nep in ${NO_EXTENSIONS_PROJECTS:-}; do
+    if [[ "${project}" == "${nep}" ]]; then
+      no_ext="true"
+      break
+    fi
+  done
+  if [[ "${no_ext}" == "true" ]]; then
+    # Remove a file an EARLIER run generated, or the opt-out achieves nothing:
+    # the file is gitignored, so it survives in the working tree indefinitely
+    # and Maven keeps finding it. Only ever an untracked one -- a project that
+    # ships its own tracked .mvn/extensions.xml keeps it, exactly as in the
+    # branch below.
+    local own_ext="${project_dir}/.mvn/extensions.xml"
+    if [[ -f "${own_ext}" ]] && \
+       ! git -C "${project_dir}" ls-files --error-unmatch .mvn/extensions.xml >/dev/null 2>&1; then
+      rm -f "${own_ext}"
+      ext=" (no extension; removed a generated one)"
+    else
+      ext=" (no extension)"
+    fi
   elif [[ "${want_mimir}" == "true" || "${want_dev}" == "true" ]]; then
     local own_ext="${project_dir}/.mvn/extensions.xml"
     if [[ -f "${own_ext}" ]] && \
