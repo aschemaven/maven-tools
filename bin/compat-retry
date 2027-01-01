@@ -102,8 +102,16 @@ for variant in ${want_variants}; do
   variant_exists "${variant}" || { echo "compat-retry: no such variant '${variant}'" >&2; continue; }
   cells="$(variant_root "${variant}")/cells"
   [[ -d "${cells}" ]] || continue
-  find "${cells}" -name '*.json' -type f -print0 2>/dev/null \
-    | xargs -0 grep -lE "\"status\": \"(${alt})\"" 2>/dev/null \
+  # grep -l exits 1 when nothing matches, which for a column with no red cells
+  # is the normal answer and not an error. Under set -e plus pipefail that exit
+  # aborted the whole script -- and with it the pairs already collected for the
+  # other columns -- so the script broke precisely when a variant went fully
+  # green. Confine the tolerated failure to the grep stage; a failing sed stays
+  # fatal.
+  matches=$(find "${cells}" -name '*.json' -type f -print0 2>/dev/null \
+    | xargs -0 grep -lE "\"status\": \"(${alt})\"" 2>/dev/null || true)
+  [[ -n "${matches}" ]] || continue
+  printf '%s\n' "${matches}" \
     | sed -e "s|^${cells}/||" -e 's|\.json$||' -e "s|^|${variant}\t|" \
     >> "${raw_file}"
 done
