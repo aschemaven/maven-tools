@@ -1,6 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env python3
 
-set -eu -o pipefail
+import sys  # line 3: keep the layout, see "THE HELP TEXT IS THIS FILE" below
 
 # compat-progress - snapshot the matrix and report what moved since last time.
 #
@@ -38,233 +38,459 @@ set -eu -o pipefail
 #     0  report written (whether or not anything moved)
 #     1  no cells on disk at all
 
-advance=false
-tsv_out=""
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --advance) advance=true; shift ;;
-    --tsv) tsv_out="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '5,40p' "${0}"; exit 0 ;;
-    *) echo "compat-progress: unknown argument '$1'" >&2; exit 2 ;;
-  esac
-done
-
-dir=$(dirname "${0}")
-source "${dir}/common-functions.sh"
-
-snapshot="${root}/var/tick-cells.tsv"
-plist="${root}/${MAVEN_PROJECTS_DIR}/.repo/project.list"
-
-projects=$(read_project_list_file "${plist}")
-variants=$(read_project_list_file "${root}/variants.txt")
-[[ -n "${projects}" && -n "${variants}" ]] || { echo "compat-progress: no projects or no variants" >&2; exit 1; }
-
-# One pass over every cell file. Per cell we need status and ts, so grep both
-# keys at once and pivot by path -- ~750 files, and a jq per file would be ~750
-# processes on something that runs after every round.
-raw=$(mktemp) || exit 1
-cur=$(mktemp) || { rm -f "${raw}"; exit 1; }
-out=$(mktemp) || { rm -f "${raw}" "${cur}"; exit 1; }
-trap 'rm -f "${raw}" "${cur}" "${out}" "${root}/var/.compat-progress-nonbuildable.$$"' EXIT
-
-find "${root}"/variants/*/cells -name '*.json' -type f -print0 2>/dev/null \
-  | xargs -0 grep -HE '"(status|ts)":' 2>/dev/null > "${raw}" || true
-
-# path:  "status": "ok"   ->   variant <TAB> project <TAB> state <TAB> date
-awk -v rootdir="${root}/" '
-  {
-    line = $0
-    p = index(line, ".json:")
-    if (p == 0) next
-    path = substr(line, 1, p + 4)
-    rest = substr(line, p + 6)
-    sub("^" rootdir "variants/", "", path)
-    v = path; sub("/cells/.*$", "", v)
-    proj = path; sub("^[^/]+/cells/", "", proj); sub("\\.json$", "", proj)
-    if (rest ~ /"status":/) { s = rest; gsub(/.*"status": *"/, "", s); gsub(/".*/, "", s); st[v SUBSEP proj] = s }
-    if (rest ~ /"ts":/)     { t = rest; gsub(/.*"ts": *"/, "", t); gsub(/T.*/, "", t); when[v SUBSEP proj] = t }
-  }
-  END {
-    for (k in st) {
-      split(k, a, SUBSEP)
-      printf "%s\t%s\t%s\t%s\n", a[1], a[2], st[k], (k in when ? when[k] : "")
-    }
-  }
-' "${raw}" | sort > "${cur}"
-
-# Enumerate the full matrix in ONE awk pass, so a cell that has never been
-# measured shows as "none" and one the project is not run against shows as
-# "excluded" -- the same two states the nightly table distinguishes.
+# THE HELP TEXT IS THIS FILE
+#     -h/--help prints lines 5..40 of the script, which the bash version did
+#     with `sed -n '5,40p' "${0}"`. The block above therefore has to START on
+#     line 5 and END on line 40 (line 40 being blank), which is why `import
+#     sys` sits alone on line 3 and the remaining imports come after the
+#     block. The help output is the source text, so the line numbers are part
+#     of the interface, not an accident of formatting.
 #
-# One pass and not a lookup per cell: 116 projects x 12 variants is 1392 cells,
-# and an awk per cell to read the measured state plus another for the previous
-# one is ~2800 processes for a report that runs after every round. The
-# restriction list is read here too rather than by calling
-# project_allows_variant in a shell loop, which would be another 1392.
+# WHY PYTHON
+#     The central awk joined FIVE files and was 60 lines; the report added
+#     five more awk programs on top. That is well past the boundary rule's
+#     "stream filters up to roughly ten lines", and the file-joining awk had
+#     to be keyed on FILENAME rather than NR==FNR because any of its inputs
+#     can legitimately be empty -- there is no snapshot on the first run --
+#     and the NR==FNR trick then treats the next file as the first.
 #
-# Files are distinguished by FILENAME and not by NR==FNR: any of them can
-# legitimately be empty -- there is no snapshot on the first run -- and the
-# NR==FNR trick then treats the next file as the first.
+#     Output is byte-identical to the shell version on the real matrix
+#     (125 projects x 6 variants) and on the empty/missing-input cases. The
+#     two places where that cost something are marked AWK-BUG-COMPATIBLE
+#     below; both are things to fix deliberately, not silently.
+#
+# WHAT IT NO LONGER DOES
+#     The bash version sourced bin/common-functions.sh and therefore also
+#     emitted that library's source-time notices ("Excluding project(s) via
+#     EXCLUDE_PROJECTS: ...", "NOTE: Develocity disabled by the harness") on
+#     stderr. None of them say anything about this report, and compat-tick --
+#     the only caller -- runs it with 2>/dev/null. The three helpers actually
+#     used (root, MAVEN_PROJECTS_DIR, read_project_list_file) are reimplemented
+#     here. If more of bin/ moves to Python, those belong in a shared module
+#     rather than being copied a third time.
+
+import datetime
+import glob
+import os
+import re
+import socket
+
+# ---------------------------------------------------------------------------
+# awk compatibility helpers.
+# ---------------------------------------------------------------------------
+
+_NUM_RE = re.compile(r"^[ \t\n]*[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?")
+_WS_SPLIT = re.compile(r"[ \t\n\r\f\v]+")
+_SKIP_RE = re.compile(r"^[ \t\n\r\f\v]*(?:#|$)")
+
+
+def num(s):
+    """awk's `s + 0`: the leading numeric prefix, or 0."""
+    m = _NUM_RE.match(s)
+    if not m:
+        return 0.0
+    try:
+        return float(m.group(0))
+    except ValueError:
+        return 0.0
+
+
+def awk_str(n):
+    """awk's "%s" for a number: integral values print without a decimal
+    point, everything else through CONVFMT, which is %.6g."""
+    if n == int(n):
+        return str(int(n))
+    return "%.6g" % n
+
+
+def awk_for_in(keys):
+    """The order BWK awk's `for (k in arr)` produces.
+
+    AWK-BUG-COMPATIBLE. The "N cell(s): ..." line lists the state counts in
+    whatever order the one true awk happened to walk its hash table, and that
+    order is neither alphabetical nor by count nor by insertion -- it is the
+    bucket order of a 50-slot table hashed with `h = c + 31*h`, with each
+    bucket's chain in reverse insertion order because new cells are pushed on
+    the head. Measured against /usr/bin/awk 20200816 on 2027-01-01: the six
+    states land in buckets fail=12, excluded=14, warn=40, timeout=41,
+    none=42, ok=48, which is exactly the order the nightly mails have been
+    showing.
+
+    This is reproduced so the port changes nothing, NOT because it is worth
+    keeping. The order is an implementation detail of an awk that is no longer
+    in the picture; a deliberate one (severity, or alphabetical) would be an
+    improvement and a one-line change here.
+    """
+    size = 50
+    buckets = {}
+    for i, k in enumerate(keys):
+        h = 0
+        for ch in k.encode("utf-8", "surrogateescape"):
+            h = (ch + 31 * h) & 0xFFFFFFFF
+        buckets.setdefault(h % size, []).append((i, k))
+    order = []
+    for b in sorted(buckets):
+        order.extend(k for _, k in reversed(buckets[b]))
+    return order
+
+
+def bsort(lines):
+    """`sort` with no options: byte order.
+
+    The shell pipelines inherited the caller's collation, so row order was in
+    principle machine-dependent. Every name that occurs here is ASCII and
+    sorts the same either way; comparing bytes just makes that explicit.
+    """
+    return sorted(lines, key=lambda s: s.encode("utf-8", "surrogateescape"))
+
+
+def read_lines(path):
+    """Every line of a file, newline stripped; [] if it cannot be read.
+
+    awk skips an input file it cannot open only after complaining, but every
+    caller here passes a path it has already tested, or one whose absence is
+    expected (no snapshot on the first run).
+    """
+    try:
+        with open(path, "r", encoding="utf-8", errors="surrogateescape") as fh:
+            return [line.rstrip("\n") for line in fh]
+    except OSError:
+        return []
+
+
+def read_project_list_file(path):
+    """bin/common-functions.sh's read_project_list_file.
+
+    Non-comment, non-blank lines as a space-separated list, first token only,
+    so files that carry optional per-line parameters still produce a clean
+    project-name list. Tolerates a file of nothing but comments, and a missing
+    file. The trailing space is what `tr '\\n' ' '` left behind and what the
+    callers' `*" ${p} "*` membership tests rely on.
+    """
+    if not os.access(path, os.R_OK):
+        return ""
+    out = []
+    for rec in read_lines(path):
+        if _SKIP_RE.match(rec):      # grep -vE '^[[:space:]]*(#|$)'
+            continue
+        f = rec.split()              # awk '{print $1}'
+        out.append(f[0] if f else "")
+    return "".join(t + " " for t in out)
+
+
+def die(msg, code):
+    sys.stderr.write(msg)
+    sys.exit(code)
+
+
+# ---------------------------------------------------------------------------
+# Arguments.
+# ---------------------------------------------------------------------------
+
+advance = False
+tsv_out = ""
+args = sys.argv[1:]
+while args:
+    a = args[0]
+    if a == "--advance":
+        advance = True
+        args = args[1:]
+    elif a == "--tsv":
+        if len(args) < 2:
+            # `shift 2` with one argument left fails, and the bash ran under
+            # errexit: a bare trailing --tsv aborted silently with status 1.
+            sys.exit(1)
+        tsv_out = args[1]
+        args = args[2:]
+    elif a in ("-h", "--help"):
+        with open(os.path.abspath(__file__), "r",
+                  encoding="utf-8", errors="surrogateescape") as fh:
+            sys.stdout.writelines(fh.readlines()[4:40])   # sed -n '5,40p'
+        sys.exit(0)
+    else:
+        die("compat-progress: unknown argument '%s'\n" % a, 2)
+
+# root = $(readlink -f "$(dirname "$0")/..") -- the PHYSICAL path, unlike
+# nightly-summary-html's logical `cd && pwd`. Kept as it was.
+script_dir = os.path.dirname(sys.argv[0]) or "."
+root = os.path.realpath(os.path.join(script_dir, ".."))
+mpd = os.environ.get("MAVEN_PROJECTS_DIR") or "maven"
+
+snapshot = os.path.join(root, "var", "tick-cells.tsv")
+plist = os.path.join(root, mpd, ".repo", "project.list")
+
+projects = read_project_list_file(plist)
+variants = read_project_list_file(os.path.join(root, "variants.txt"))
+if not projects or not variants:
+    die("compat-progress: no projects or no variants\n", 1)
+
+# ---------------------------------------------------------------------------
+# One pass over every cell file. Per cell we need status and ts, so read both
+# keys at once and pivot by path -- ~750 files, and a jq per file would be
+# ~750 processes on something that runs after every round.
+# ---------------------------------------------------------------------------
+
+_KEY_RE = re.compile(r'"(status|ts)":')
+_STATUS_RE = re.compile(r'.*"status": *"')
+_TS_RE = re.compile(r'.*"ts": *"')
+
+rootdir = root + "/"
+# AWK-BUG-COMPATIBLE. The awk built this prefix as a REGEX ("^" rootdir
+# "variants/"), so a '.' or '+' anywhere in the checkout path was a
+# metacharacter. It has never mattered -- the paths in use are plain -- but
+# the port keeps the same pattern rather than quietly changing which paths it
+# would mangle. re.escape() is the fix, once someone decides to make it.
+_PREFIX_RE = re.compile("^" + rootdir + "variants/")
+_VARIANT_RE = re.compile("/cells/.*$")
+_PROJ_RE = re.compile("^[^/]+/cells/")
+_DOTJSON_RE = re.compile(r"\.json$")
+
+st_by_cell = {}
+when_by_cell = {}
+
+cell_files = []
+for cells_dir in sorted(glob.glob(os.path.join(root, "variants", "*", "cells"))):
+    for dirpath, _dirnames, filenames in os.walk(cells_dir):
+        for fn in filenames:
+            if fn.endswith(".json"):
+                cell_files.append(os.path.join(dirpath, fn))
+
+for cf in sorted(cell_files):
+    for line in read_lines(cf):
+        if not _KEY_RE.search(line):          # grep -E '"(status|ts)":'
+            continue
+        # grep -H writes "<path>:<line>"; the awk split it on the first
+        # ".json:" rather than the first ":", because a Windows-style drive
+        # letter or a colon in a log path would otherwise cut in the wrong
+        # place.
+        hay = cf + ":" + line
+        p = hay.find(".json:")
+        if p < 0:
+            continue
+        path = hay[:p + 5]
+        rest = hay[p + 6:]
+        path = _PREFIX_RE.sub("", path, count=1)
+        v = _VARIANT_RE.sub("", path, count=1)
+        proj = _PROJ_RE.sub("", path, count=1)
+        proj = _DOTJSON_RE.sub("", proj, count=1)
+        if '"status":' in rest:
+            s = _STATUS_RE.sub("", rest)      # greedy: strips up to the last
+            s = re.sub(r'".*', "", s)
+            st_by_cell[(v, proj)] = s
+        if '"ts":' in rest:
+            t = _TS_RE.sub("", rest)
+            t = re.sub(r"T.*", "", t)
+            when_by_cell[(v, proj)] = t
+
+# `... | sort`: the rows are only ever consumed as a map, except that the
+# _4x/ pick-up below walks them in order, so the order has to be the same.
+cur_rows = bsort("%s\t%s\t%s\t%s" % (v, proj, s, when_by_cell.get((v, proj), ""))
+                 for (v, proj), s in st_by_cell.items())
+
+# ---------------------------------------------------------------------------
 # Components that can never produce a cell: no pom.xml (exec_mvn declines, and
 # run-compat-matrix removes any cell and skips the row) or listed in
 # exclude-projects.txt. Without this they sit in the table as "none" for ever
 # and read as pending work -- on 2027-01-01 that was 9 of 125 rows, 54 of the
 # 60 "none" cells. They are reported as "excluded", which is what they are.
 #
-# A shell loop and not awk, because the pom.xml test is a filesystem question:
-# 125 iterations of a bash builtin, no subprocess each.
-nonbuildable="${root}/var/.compat-progress-nonbuildable.$$"
-: > "${nonbuildable}"
-excluded_list=" $(read_project_list_file "${root}/exclude-projects.txt") "
-for _p in ${projects}; do
-  if [[ ! -r "${root}/${MAVEN_PROJECTS_DIR}/${_p}/pom.xml" ]] \
-     || [[ "${excluded_list}" == *" ${_p} "* ]]; then
-    printf '%s\n' "${_p}" >> "${nonbuildable}"
-  fi
-done
-unset _p
+# The pom.xml test is a filesystem question, so it stays a plain loop over the
+# 125 projects rather than anything cleverer.
+# ---------------------------------------------------------------------------
 
-# Built as an array rather than inline, because a missing snapshot must add no
-# argument at all and "$(test && printf)" in an argument list is exactly the
-# kind of construct errexit treats surprisingly.
-awk_files=("${root}/project-variants.txt" "${root}/variants.txt" "${plist}" "${nonbuildable}" "${cur}")
-[[ -r "${snapshot}" ]] && awk_files+=("${snapshot}")
+excluded_list = " " + read_project_list_file(
+    os.path.join(root, "exclude-projects.txt")) + " "
+nonbuild = set()
+for p in projects.split():
+    if (not os.access(os.path.join(root, mpd, p, "pom.xml"), os.R_OK)
+            or (" " + p + " ") in excluded_list):
+        nonbuild.add(p)
 
-awk -F'\t' \
-    -v pvf="${root}/project-variants.txt" \
-    -v vf="${root}/variants.txt" \
-    -v plf="${plist}" \
-    -v nbf="${nonbuildable}" \
-    -v curf="${cur}" \
-    -v snapf="${snapshot}" '
-  FILENAME == pvf {
-    if ($0 ~ /^[[:space:]]*(#|$)/) next
-    n = split($0, f, /[[:space:]]+/)
-    allow = ""
-    for (i = 2; i <= n; i++) if (f[i] != "") allow = allow " " f[i]
-    if (allow != "") restrict[f[1]] = allow " "
-    next
-  }
-  FILENAME == vf {
-    if ($0 ~ /^[[:space:]]*(#|$)/) next
-    split($0, f, /[[:space:]]+/)
-    if (f[1] != "") vord[++nv] = f[1]
-    next
-  }
-  FILENAME == plf {
-    if ($0 ~ /^[[:space:]]*(#|$)/) next
-    split($0, f, /[[:space:]]+/)
-    if (f[1] != "") pord[++np] = f[1]
-    next
-  }
-  FILENAME == nbf { nonbuild[$1] = 1; next }
-  FILENAME == curf {
-    state[$1 SUBSEP $2] = $3; when[$1 SUBSEP $2] = $4
+# ---------------------------------------------------------------------------
+# Enumerate the full matrix, so a cell that has never been measured shows as
+# "none" and one the project is not run against shows as "excluded" -- the
+# same two states the nightly table distinguishes.
+# ---------------------------------------------------------------------------
+
+restrict = {}
+for rec in read_lines(os.path.join(root, "project-variants.txt")):
+    if _SKIP_RE.match(rec):
+        continue
+    f = _WS_SPLIT.split(rec)
+    allow = "".join(" " + t for t in f[1:] if t != "")
+    if allow != "":
+        restrict[f[0]] = allow + " "
+
+vord = []
+for rec in read_lines(os.path.join(root, "variants.txt")):
+    if _SKIP_RE.match(rec):
+        continue
+    f = _WS_SPLIT.split(rec)
+    if f[0] != "":
+        vord.append(f[0])
+
+pord = []
+for rec in read_lines(plist):
+    if _SKIP_RE.match(rec):
+        continue
+    f = _WS_SPLIT.split(rec)
+    if f[0] != "":
+        pord.append(f[0])
+
+state = {}
+when = {}
+extra = set()
+for rec in cur_rows:
+    f = rec.split("\t")
+    v, proj = f[0], f[1]
+    state[(v, proj)] = f[2]
+    when[(v, proj)] = f[3] if len(f) > 3 else ""
     # The _4x/ worktree namespace has no manifest entry by design, so its
     # cells would otherwise be invisible here while compat-render shows them.
     # Pick them up from the cells themselves, once each, and report them like
     # any other row. None exist yet; this is so the first one is not silently
     # dropped from the mail.
-    if ($2 ~ /^_4x\// && !($2 in extra)) { extra[$2] = 1; pord[++np] = $2 }
-    next
-  }
-  FILENAME == snapf { pstate[$1 SUBSEP $2] = $3; pstreak[$1 SUBSEP $2] = $4 + 0; next }
-  END {
-    for (i = 1; i <= np; i++) {
-      p = pord[i]
-      for (j = 1; j <= nv; j++) {
-        v = vord[j]
-        if (p in nonbuild) {
-          st = "excluded"; w = ""
-        } else if (p in restrict && index(restrict[p], " " v " ") == 0) {
-          st = "excluded"; w = ""
-        } else if ((v SUBSEP p) in state) {
-          st = state[v SUBSEP p]; w = when[v SUBSEP p]
-        } else {
-          st = "none"; w = ""
-        }
-        prev = ((p SUBSEP v) in pstate) ? pstate[p SUBSEP v] : st
-        strk = ((p SUBSEP v) in pstreak) ? pstreak[p SUBSEP v] : 0
-        ch = (st != prev) ? 1 : 0
-        if (st == "fail" || st == "warn" || st == "timeout") strk = strk + 1
-        else strk = 0
-        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", p, v, st, strk, ch, prev, w
-      }
-    }
-  }
-' "${awk_files[@]}" > "${out}"
+    if proj.startswith("_4x/") and proj not in extra:
+        extra.add(proj)
+        pord.append(proj)
 
-# --- the text report ------------------------------------------------------
-# Everything here is derived from ${out}, so the mail and the rendered table
-# can never disagree about what moved.
-counts=$(awk -F'\t' '{ c[$3]++ } END { for (s in c) printf "%s=%d ", s, c[s] }' "${out}")
-total=$(wc -l < "${out}" | tr -d ' ')
-changed_n=$(awk -F'\t' '$5 == 1' "${out}" | wc -l | tr -d ' ')
-fixed_n=$(awk -F'\t' '$5 == 1 && $3 == "ok" && ($6 == "fail" || $6 == "warn" || $6 == "timeout")' "${out}" | wc -l | tr -d ' ')
-regressed_n=$(awk -F'\t' '$5 == 1 && $6 == "ok" && ($3 == "fail" || $3 == "warn" || $3 == "timeout")' "${out}" | wc -l | tr -d ' ')
+pstate = {}
+pstreak = {}
+if os.access(snapshot, os.R_OK):
+    for rec in read_lines(snapshot):
+        f = rec.split("\t")
+        key = (f[0], f[1] if len(f) > 1 else "")
+        pstate[key] = f[2] if len(f) > 2 else ""
+        pstreak[key] = num(f[3]) if len(f) > 3 else 0.0
 
-printf 'Compatibility matrix on %s at %s\n' "$(hostname -s)" "$(date '+%F %T')"
-printf '%s\n\n' '---------------------------------------------------------------'
-printf '%d cell(s): %s\n' "${total}" "${counts}"
-printf '%d cell(s) changed since the last report (%d fixed, %d regressed)\n\n' \
-  "${changed_n}" "${fixed_n}" "${regressed_n}"
+out_rows = []
+for p in pord:
+    for v in vord:
+        if p in nonbuild:
+            st, w = "excluded", ""
+        elif p in restrict and (" " + v + " ") not in restrict[p]:
+            st, w = "excluded", ""
+        elif (v, p) in state:
+            st, w = state[(v, p)], when[(v, p)]
+        else:
+            st, w = "none", ""
+        prev = pstate[(p, v)] if (p, v) in pstate else st
+        strk = pstreak[(p, v)] if (p, v) in pstreak else 0.0
+        ch = 1 if st != prev else 0
+        strk = strk + 1 if st in ("fail", "warn", "timeout") else 0.0
+        out_rows.append("%s\t%s\t%s\t%s\t%d\t%s\t%s\n"
+                        % (p, v, st, awk_str(strk), ch, prev, w))
 
-if [[ "${fixed_n}" -gt 0 ]]; then
-  printf 'FIXED\n'
-  awk -F'\t' '$5 == 1 && $3 == "ok" && ($6 == "fail" || $6 == "warn" || $6 == "timeout") {
-                printf "  %-50s %-8s %s -> ok\n", $1, $2, $6 }' "${out}"
-  printf '\n'
-fi
-if [[ "${regressed_n}" -gt 0 ]]; then
-  printf 'REGRESSED\n'
-  awk -F'\t' '$5 == 1 && $6 == "ok" && ($3 == "fail" || $3 == "warn" || $3 == "timeout") {
-                printf "  %-50s %-8s ok -> %s\n", $1, $2, $3 }' "${out}"
-  printf '\n'
-fi
+out_text = "".join(out_rows)
+out_fields = [r.rstrip("\n").split("\t") for r in out_rows]
+
+# ---------------------------------------------------------------------------
+# The text report. Everything here is derived from the rows above, so the mail
+# and the rendered table can never disagree about what moved.
+# ---------------------------------------------------------------------------
+
+RED = ("fail", "warn", "timeout")
+
+counts_keys = []
+counts = {}
+for f in out_fields:
+    if f[2] not in counts:
+        counts[f[2]] = 0
+        counts_keys.append(f[2])
+    counts[f[2]] += 1
+counts_s = "".join("%s=%d " % (s, counts[s]) for s in awk_for_in(counts_keys))
+
+total = len(out_rows)
+changed = [f for f in out_fields if num(f[4]) == 1]
+fixed = [f for f in changed if f[2] == "ok" and f[5] in RED]
+regressed = [f for f in changed if f[5] == "ok" and f[2] in RED]
+
+w = sys.stdout.write
+w("Compatibility matrix on %s at %s\n"
+  % (socket.gethostname().split(".")[0],
+     datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+w("---------------------------------------------------------------\n\n")
+w("%d cell(s): %s\n" % (total, counts_s))
+w("%d cell(s) changed since the last report (%d fixed, %d regressed)\n\n"
+  % (len(changed), len(fixed), len(regressed)))
+
+if fixed:
+    w("FIXED\n")
+    for f in fixed:
+        w("  %-50s %-8s %s -> ok\n" % (f[0], f[1], f[5]))
+    w("\n")
+if regressed:
+    w("REGRESSED\n")
+    for f in regressed:
+        w("  %-50s %-8s ok -> %s\n" % (f[0], f[1], f[2]))
+    w("\n")
 
 # How fresh the table is. A green cell is only as trustworthy as its
 # measurement date: the regression the sweep exists to catch hides in a cell
 # that is green, quiet and months old. Printing the distribution makes the
 # sweep's progress visible instead of something to take on trust.
 #
-# Cutoffs are computed here and compared as strings. ISO-8601 dates sort
+# Cutoffs are computed once and compared as strings. ISO-8601 dates sort
 # lexicographically, so "2026-12-20" <= "2026-12-25" is the same answer as the
 # arithmetic -- and awk's mktime() is a gawk extension that neither godecane
 # nor godestorm has (both ship BWK awk and answer "calling undefined
-# function mktime"), so doing the arithmetic in awk would simply abort.
-cut7=$(date -u -v-7d +%F 2>/dev/null || date -u -d '7 days ago' +%F 2>/dev/null || echo "")
-cut30=$(date -u -v-30d +%F 2>/dev/null || date -u -d '30 days ago' +%F 2>/dev/null || echo "")
+# function mktime"), so doing the arithmetic in awk would simply have aborted.
+# In Python the comparison could now be a real date subtraction; it is left as
+# the string compare the shell used, because on ISO-8601 the two agree and
+# changing it would be a change for its own sake.
+_utc = datetime.datetime.now(datetime.timezone.utc).date()
+cut7 = (_utc - datetime.timedelta(days=7)).strftime("%Y-%m-%d")
+cut30 = (_utc - datetime.timedelta(days=30)).strftime("%Y-%m-%d")
 
-printf 'COVERAGE (a green cell is only as good as its date)\n'
-awk -F'\t' -v c7="${cut7}" -v c30="${cut30}" '
-  $3 == "excluded" { next }
-  {
-    measurable++
-    if ($7 == "" || $7 == "-") { never++; next }
-    dated++
-    if (oldest == "" || $7 < oldest) oldest = $7
-    if (c7  != "" && $7 >= c7)  w++
-    if (c30 != "" && $7 >= c30) m++; else if (c30 != "") old30++
-  }
-  END {
-    printf "  %d measurable cell(s); %d never measured\n", measurable + 0, never + 0
-    if (c7  != "") printf "  measured within  7 days: %d\n", w + 0
-    if (c30 != "") printf "  measured within 30 days: %d\n", m + 0
-    if (c30 != "") printf "  older than      30 days: %d\n", old30 + 0
-    if (oldest != "") printf "  oldest measurement: %s\n", oldest
-  }' "${out}"
-printf '\n'
+measurable = never = within7 = within30 = older30 = 0
+oldest = ""
+for f in out_fields:
+    if f[2] == "excluded":
+        continue
+    measurable += 1
+    if f[6] == "" or f[6] == "-":
+        never += 1
+        continue
+    if oldest == "" or f[6] < oldest:
+        oldest = f[6]
+    if f[6] >= cut7:
+        within7 += 1
+    if f[6] >= cut30:
+        within30 += 1
+    else:
+        older30 += 1
 
-printf 'STILL RED (longest-standing first)\n'
-awk -F'\t' '$3 == "fail" || $3 == "warn" || $3 == "timeout" {
-              printf "%09d\t  %-50s %-8s %-8s streak=%s  last measured %s\n", \
-                     $4, $1, $2, $3, $4, ($7 == "" ? "never" : $7) }' "${out}" \
-  | sort -rn | cut -f2- | head -40
-printf '\n'
+w("COVERAGE (a green cell is only as good as its date)\n")
+w("  %d measurable cell(s); %d never measured\n" % (measurable, never))
+w("  measured within  7 days: %d\n" % within7)
+w("  measured within 30 days: %d\n" % within30)
+w("  older than      30 days: %d\n" % older30)
+if oldest != "":
+    w("  oldest measurement: %s\n" % oldest)
+w("\n")
 
-[[ -n "${tsv_out}" ]] && cp -f "${out}" "${tsv_out}"
-if "${advance}"; then
-  mkdir -p "$(dirname "${snapshot}")"
-  cp -f "${out}" "${snapshot}"
-fi
-exit 0
+w("STILL RED (longest-standing first)\n")
+red = []
+for f in out_fields:
+    if f[2] in RED:
+        red.append((int(num(f[3])),
+                    "  %-50s %-8s %-8s streak=%s  last measured %s"
+                    % (f[0], f[1], f[2], f[3], f[6] if f[6] != "" else "never")))
+# `sort -rn | cut -f2-`: the numeric key decides, and equal keys fall back to
+# a full-line comparison, which -r reverses too.
+red.sort(key=lambda t: ("%09d\t%s" % (t[0], t[1])).encode("utf-8", "surrogateescape"),
+         reverse=True)
+for _k, line in red[:40]:
+    w(line + "\n")
+w("\n")
+
+if tsv_out:
+    with open(tsv_out, "w", encoding="utf-8",
+              errors="surrogateescape", newline="") as fh:
+        fh.write(out_text)
+if advance:
+    os.makedirs(os.path.dirname(snapshot), exist_ok=True)
+    with open(snapshot, "w", encoding="utf-8",
+              errors="surrogateescape", newline="") as fh:
+        fh.write(out_text)
+sys.exit(0)
