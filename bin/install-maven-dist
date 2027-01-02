@@ -70,6 +70,49 @@ for a in "$@"; do
 done
 
 descriptor="${root}/maven-dists.txt"
+
+# refresh_variants_for_project <project-path> <version>
+#   Re-point variants/<name>/maven for every variant that tracks <project-path>
+#   through "auto@<project-path>" and now resolves to <version>.
+#
+# Installing into SDKman is only half the job. A variant binds its Maven
+# through variants/<name>/maven, a symlink that variant-setup writes -- and
+# nothing re-ran variant-setup after a new SNAPSHOT appeared here. The link
+# therefore kept whatever version was current the last time somebody set the
+# variant up, while variant_version() went on reading the branch POM, so the
+# two drifted apart silently and the matrix recorded the POM's version for a
+# build it never ran.
+#
+# Measured 2027-01-02: m4-41x had been running the 2026-11-04 4.1.0-SNAPSHOT
+# under a 4.2.0-SNAPSHOT label, and m3-10x the 2026-11-12 3.10.1-SNAPSHOT
+# under a 3.10.4-SNAPSHOT label -- three versions behind. Five red cells had
+# to be thrown away because they measured a two-month-old core, and one of
+# them was about to be reported upstream as a Maven 4 API break.
+#
+# variant-setup is idempotent and already does exactly this relink, so
+# delegate to it instead of duplicating the ln -sfn and its edge cases.
+refresh_variants_for_project() {
+  local project="$1" version="$2"
+  local name spec cur
+  local -a names=()
+  while read -r name spec _; do
+    [[ -z "${name}" || "${name}" == \#* ]] && continue
+    [[ "${spec}" == "auto@${project}" ]] || continue
+    # Only touch a variant that actually resolves to the version just
+    # installed; another variant may track the same project on a branch.
+    [[ "$(variant_version "${name}")" == "${version}" ]] || continue
+    cur=$(readlink "$(variant_root "${name}")/maven" 2>/dev/null || true)
+    [[ "${cur}" == "${sdk_dir}/${version}" ]] && continue
+    names+=("${name}")
+  done < "${root}/variants.txt"
+
+  [[ ${#names[@]} -gt 0 ]] || return 0
+  echo "[$(stamp)] ${version}: variant link stale for ${names[*]} -- re-pointing"
+  if ! "${dir}/variant-setup" "${names[@]}" >/dev/null < /dev/null; then
+    echo "[$(stamp)] ${version}: variant-setup failed for ${names[*]}" >&2
+    rc=1
+  fi
+}
 [[ -r "${descriptor}" ]] || { echo "no ${descriptor}" >&2; exit 1; }
 
 projects_dir="${root}/${MAVEN_PROJECTS_DIR:-maven}"
@@ -253,6 +296,9 @@ while read -r version project branch rest; do
     echo "[$(stamp)] ${version}: installed but 'mvn -v' failed" >&2
     rc=1
   fi
+
+  # The distribution is in place; make the variants that track it use it.
+  refresh_variants_for_project "${project}" "${version}"
 done < "${descriptor}"
 
 exit "${rc}"
