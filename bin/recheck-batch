@@ -1,0 +1,164 @@
+#!/bin/bash
+# recheck-batch - re-measure a named set of cells and report every verdict change.
+#
+# SYNOPSIS
+#     recheck-batch <label> <project> <variant> [<project> <variant> ...]
+#
+# DESCRIPTION
+#     A green cell is only as good as its date. On 2027-01-02 a third of the
+#     matrix turned out to have been measured with a two-month-old Maven under a
+#     current label, because nothing re-ran variant-setup after a branch bumped
+#     its version. Those cells were not "green", they were unmeasured -- and
+#     re-measuring them surfaced three verdict changes that had been sitting
+#     invisible behind stale comparison values.
+#
+#     This script re-measures an explicitly named set of cells, in batches small
+#     enough to evaluate one by one. The point of the small batch is feedback
+#     latency: a whole 105-cell column reports once, hours later, while ten cells
+#     report within the hour and each report can change what the next batch
+#     targets. Every finding of that day came from a batch contradicting an
+#     assumption, not from volume.
+#
+#     Cells are grouped by variant before measuring, because VARIANTS x PROJECTS
+#     is a rectangle and one run-compat-matrix invocation cannot express a sparse
+#     set -- six red cells in one column and one in another would come out as
+#     6x2, half of them green ones rebuilt for nothing. Grouping by variant and
+#     invoking once per variant expresses it exactly. Same reasoning as
+#     compat-retry, which solves the same problem for red cells.
+#
+#     The snapshot is taken immediately before measuring, not read from any
+#     shared state, so a concurrent tick round cannot make the comparison lie.
+#     A cell whose timestamp did not move is reported as "not re-measured"
+#     rather than silently counted as unchanged: yielding to the nightly is
+#     normal, and a batch that stopped early must not look like a clean run.
+#
+#     Yields by itself when jqa-nightly starts, because run-compat-matrix does
+#     (MATRIX_YIELD defaults to true). A batch started in the afternoon can
+#     therefore be left alone over the evening.
+#
+# ENVIRONMENT
+#     MATRIX_GOALS is set here to the goals the matrix itself uses, so a
+#     re-measured cell is comparable with the one it replaces. Everything else
+#     is inherited from run-compat-matrix.
+#
+# EXIT STATUS
+#     The status of the last variant group. 75 means it yielded to the nightly;
+#     the cells already written are valid, the rest are reported as not
+#     re-measured.
+#
+# SEE ALSO
+#     recheck-oldest, which picks the n oldest measurements itself and mails the
+#     result; compat-retry, which re-measures exactly the red cells.
+
+set -uo pipefail
+
+dir=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "${dir}/.." && pwd)
+cd "${root}" || exit 1
+
+LABEL="${1:?usage: recheck-batch <label> <project> <variant> [...]}"
+shift
+
+say() { echo "[$(date +%H:%M:%S)] $*"; }
+
+PAIRS=()
+while [[ $# -ge 2 ]]; do
+  PAIRS+=("$1|$2")
+  shift 2
+done
+if [[ $# -ne 0 ]]; then
+  echo "recheck-batch: trailing argument '$1' -- cells are given as <project> <variant> pairs" >&2
+  exit 2
+fi
+[[ ${#PAIRS[@]} -gt 0 ]] || { echo "recheck-batch: no cells given" >&2; exit 2; }
+
+say "batch ${LABEL}: ${#PAIRS[@]} cell(s)"
+
+state_dir="${root}/var/recheck"
+mkdir -p "${state_dir}"
+SNAP="${state_dir}/${LABEL}.json"
+PAIRFILE="${state_dir}/${LABEL}.pairs"
+printf '%s\n' "${PAIRS[@]}" > "${PAIRFILE}"
+
+python3 - "${SNAP}" "${PAIRFILE}" <<'PY'
+import json, os, sys
+out, pairs = sys.argv[1], sys.argv[2]
+snapshot = {}
+for line in open(pairs):
+    line = line.strip()
+    if not line:
+        continue
+    proj, var = line.split("|")
+    path = os.path.join("variants", var, "cells", proj + ".json")
+    try:
+        cell = json.load(open(path))
+    except Exception:
+        cell = {}
+    snapshot[line] = {"status": cell.get("status"), "ts": cell.get("ts")}
+json.dump(snapshot, open(out, "w"))
+for key, value in sorted(snapshot.items()):
+    print("   before: %-55s %s" % (key, value["status"]))
+PY
+
+declare -A BYVAR=()
+for pv in "${PAIRS[@]}"; do
+  BYVAR["${pv#*|}"]="${BYVAR[${pv#*|}]:-} ${pv%|*}"
+done
+
+rc_all=0
+for variant in "${!BYVAR[@]}"; do
+  say "measuring variant ${variant}:${BYVAR[${variant}]}"
+  VARIANTS="${variant}" PROJECTS="${BYVAR[${variant}]}" \
+  MATRIX_GOALS="-Prun-its clean verify -Dspotless.apply.skip=true" \
+    "${dir}/run-compat-matrix" >> "logs/recheck-batch-${LABEL}.out" 2>&1
+  rc=$?
+  say "  ${variant} rc=${rc}"
+  [[ ${rc} -ne 0 ]] && rc_all=${rc}
+  if [[ ${rc} -eq 75 ]]; then
+    say "yielded -- stopping the batch here, remaining cells stay unmeasured"
+    break
+  fi
+done
+
+say "=== batch ${LABEL} report ==="
+python3 - "${SNAP}" <<'PY'
+import json, os, sys
+before = json.load(open(sys.argv[1]))
+regressions, fixes, unchanged, skipped = [], [], [], []
+for key, was in sorted(before.items()):
+    proj, var = key.split("|")
+    path = os.path.join("variants", var, "cells", proj + ".json")
+    try:
+        cell = json.load(open(path))
+    except Exception:
+        skipped.append(key)
+        continue
+    # An unmoved timestamp means this cell was never rebuilt -- a yield, a skip,
+    # or a variant that has no distribution. Counting it as "unchanged" would
+    # turn a partial run into a clean bill of health.
+    if cell.get("ts") == was.get("ts"):
+        skipped.append(key)
+        continue
+    now, then = cell.get("status"), was.get("status")
+    if then == "ok" and now != "ok":
+        regressions.append((key, cell.get("mvn_bound")))
+    elif then != "ok" and now == "ok":
+        fixes.append((key, cell.get("mvn_bound")))
+    else:
+        unchanged.append((key, now, cell.get("mvn_bound")))
+print("  re-measured, verdict unchanged : %d" % len(unchanged))
+for key, status, bound in unchanged:
+    print("     %-55s %-5s bound=%s" % (key, status, bound))
+print("  REGRESSIONS (ok -> fail)       : %d" % len(regressions))
+for key, bound in regressions:
+    print("     %-55s bound=%s" % (key, bound))
+print("  newly fixed (fail -> ok)       : %d" % len(fixes))
+for key, bound in fixes:
+    print("     %-55s bound=%s" % (key, bound))
+print("  not re-measured                : %d" % len(skipped))
+for key in skipped:
+    print("     %s" % key)
+PY
+
+say "=== recheck-batch ${LABEL} done (rc=${rc_all}) ==="
+exit "${rc_all}"

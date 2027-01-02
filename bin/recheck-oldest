@@ -1,0 +1,141 @@
+#!/bin/bash
+# recheck-oldest - re-measure the n cells whose measurement is oldest, and mail it.
+#
+# SYNOPSIS
+#     recheck-oldest <label> [<n>]       # n defaults to 10
+#
+# DESCRIPTION
+#     compat-tick drives the matrix by change detection, so a cell whose project
+#     does not change is never measured again. That is correct for throughput
+#     and wrong for trust: on 2027-01-02 the oldest measurement in the matrix was
+#     from 2026-11-25, and 26 cells were more than 30 days old. Nothing would
+#     ever have refreshed them.
+#
+#     compat-progress already prints the distribution under COVERAGE ("a green
+#     cell is only as good as its date"), so the priority list does not have to
+#     be invented -- it is simply the oldest first. This script takes that list,
+#     hands it to recheck-batch and mails the result.
+#
+#     Ten at a time, deliberately. A batch that reports within the hour can
+#     change what the next one targets; a batch of a hundred reports once, long
+#     after the information would have been useful.
+#
+# THE MAIL, AND WHY IT DOES NOT ADVANCE THE SNAPSHOT
+#     Progress mails are sent from compat-tick step 4b only. Every manually
+#     started measurement therefore used to bypass the mailbox entirely -- a day
+#     of re-measuring with two verdict changes produced no mail at all.
+#
+#     The mail is built here the same way, with one difference: compat-progress
+#     is called WITHOUT --advance. That flag replaces the snapshot the streak
+#     counts are compared against, and compat-tick passes it exactly once per
+#     round. Passing it from here as well would make the tick's own mails report
+#     streaks that skipped a round.
+#
+# ENVIRONMENT
+#     RECHECK_MAIL     recipient; defaults to COMPAT_MAIL, then to no mail.
+#     SENDMAIL_BIN     overridable so the message can be captured in a test.
+#
+# EXIT STATUS
+#     That of recheck-batch. 75 means it yielded to the nightly.
+#
+# SEE ALSO
+#     recheck-batch, compat-progress, compat-retry.
+
+set -uo pipefail
+
+dir=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "${dir}/.." && pwd)
+cd "${root}" || exit 1
+
+LABEL="${1:?usage: recheck-oldest <label> [<n>]}"
+N="${2:-10}"
+[[ "${N}" =~ ^[0-9]+$ && "${N}" -gt 0 ]] || { echo "recheck-oldest: n must be a positive integer" >&2; exit 2; }
+: "${RECHECK_MAIL:=${COMPAT_MAIL:-}}"
+
+say() { echo "[$(date +%H:%M:%S)] $*"; }
+
+# Only variants listed in variants.txt. Six stale variant directories survive on
+# godestorm from retired experiments; a glob over variants/ counts their cells
+# too and would send us re-measuring columns that no longer exist.
+PAIRS=$(python3 - "${N}" <<'PY'
+import json, os, sys
+n = int(sys.argv[1])
+live = [l.split()[0] for l in open("variants.txt")
+        if l.strip() and not l.lstrip().startswith("#")]
+rows = []
+for variant in live:
+    base = os.path.join("variants", variant, "cells")
+    for dirpath, _, filenames in os.walk(base):
+        for filename in filenames:
+            if not filename.endswith(".json"):
+                continue
+            path = os.path.join(dirpath, filename)
+            try:
+                cell = json.load(open(path))
+            except Exception:
+                continue
+            rows.append((cell.get("ts", ""), os.path.relpath(path, base)[:-5], variant))
+rows.sort()
+print(" ".join("%s %s" % (proj, variant) for _, proj, variant in rows[:n]))
+PY
+)
+[[ -n "${PAIRS}" ]] || { echo "recheck-oldest: no cells found" >&2; exit 1; }
+
+say "oldest ${N} cell(s): ${PAIRS}"
+# shellcheck disable=SC2086  # the pair list is intentionally word-split
+"${dir}/recheck-batch" "${LABEL}" ${PAIRS}
+rc=$?
+
+report="logs/recheck-batch-${LABEL}.log"
+if [[ -z "${RECHECK_MAIL}" ]]; then
+  say "no RECHECK_MAIL/COMPAT_MAIL set -- not mailing"
+  exit "${rc}"
+fi
+
+txt=$(mktemp) || exit "${rc}"
+tsv=$(mktemp) || { rm -f "${txt}"; exit "${rc}"; }
+html=$(mktemp) || { rm -f "${txt}" "${tsv}"; exit "${rc}"; }
+
+# No --advance: see the header.
+"${dir}/compat-progress" --tsv "${tsv}" > "${txt}" 2>/dev/null || true
+if [[ -x "${dir}/nightly-summary-html" ]]; then
+  "${dir}/nightly-summary-html" "Compatibility matrix -- $(hostname -s)" "${tsv}" > "${html}" 2>/dev/null || : > "${html}"
+else
+  : > "${html}"
+fi
+
+counts=$(awk -F'\t' '
+  { c[$3]++ }
+  END { printf "%d ok, %d red", c["ok"] + 0,
+               c["fail"] + c["warn"] + c["timeout"] + 0 }' "${tsv}" 2>/dev/null)
+regressions=$(awk -F: '/REGRESSIONS/ { gsub(/ /, "", $2); print $2 }' "${report}" 2>/dev/null | tail -1)
+subject="compat recheck ${LABEL} on $(hostname -s): ${counts}, ${N} cell(s), ${regressions:-?} regression(s)"
+
+sm="${SENDMAIL_BIN:-/usr/sbin/sendmail}"
+if [[ -s "${html}" && -x "${sm}" ]]; then
+  boundary="recheck-$$-$(date +%s)"
+  {
+    printf 'To: %s\n' "${RECHECK_MAIL}"
+    printf 'Subject: %s\n' "${subject}"
+    printf 'MIME-Version: 1.0\n'
+    printf 'Content-Type: multipart/alternative; boundary="%s"\n\n' "${boundary}"
+    printf -- '--%s\n' "${boundary}"
+    printf 'Content-Type: text/plain; charset=UTF-8\n\n'
+    sed -n "/=== batch ${LABEL} report ===/,/recheck-batch ${LABEL} done/p" "${report}" 2>/dev/null
+    printf '\n'
+    cat "${txt}"
+    printf '\n--%s\n' "${boundary}"
+    printf 'Content-Type: text/html; charset=UTF-8\n\n'
+    printf '<html><body>\n'
+    cat "${html}"
+    printf '</body></html>\n'
+    printf '\n--%s--\n' "${boundary}"
+  } | "${sm}" -t 2>/dev/null || true
+  say "mail sent to ${RECHECK_MAIL} (${counts}, ${regressions:-?} regression(s))"
+elif command -v mail >/dev/null 2>&1; then
+  mail -s "${subject}" "${RECHECK_MAIL}" < "${txt}" 2>/dev/null || true
+  say "mail sent to ${RECHECK_MAIL} (plain text)"
+fi
+
+rm -f "${txt}" "${tsv}" "${html}"
+exit "${rc}"
