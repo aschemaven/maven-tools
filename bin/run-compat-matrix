@@ -500,6 +500,32 @@ build_component_row() {
     btime=$(sed -nE 's/.*Total time:[[:space:]]*([0-9][0-9:.]*[[:space:]]*(ms|min|h|s)).*/\1/p' "${cell_log}" 2>/dev/null | tail -1 || true)
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
+    # What the variant ACTUALLY bound, as opposed to what variant_version()
+    # reads from the branch POM. Those two drifted apart silently for three
+    # months: variants/<name>/maven is a symlink pinned to a concrete version,
+    # and nothing re-pointed it when a tracked branch bumped its own version,
+    # so m4-41x ran a 2026-11-04 4.1.0-SNAPSHOT under a 4.2.0-SNAPSHOT label
+    # and m3-10x a 2026-11-12 3.10.1-SNAPSHOT under a 3.10.4-SNAPSHOT label --
+    # a third of the matrix, reported as green, measuring the wrong Maven
+    # (found 2027-01-02).
+    #
+    # mvn_commit cannot carry this: a locally built distribution often cannot
+    # name itself ("Apache Maven <version unknown>" for 4.2.0-SNAPSHOT), which
+    # left the field empty for all 114 m4-41x cells. The resolved home is
+    # always knowable, so record that and let the two be compared.
+    mvn_bound=""
+    _mvn_bin=$(variant_mvn "${variant}" 2>/dev/null || true)
+    if [[ -n "${_mvn_bin}" ]]; then
+      mvn_bound=$(basename "$(cd "$(dirname "${_mvn_bin}")/.." 2>/dev/null && pwd -P)" 2>/dev/null || true)
+    fi
+    unset _mvn_bin
+    # Say so loudly rather than writing a cell that quietly disagrees with
+    # itself. This is a warning, not a failure: the measurement is still real,
+    # it is only the label that cannot be trusted.
+    if [[ -n "${mvn_bound}" && "${mvn_bound}" != "$(variant_version "${variant}")" ]]; then
+      echo "run-compat-matrix: ${variant}/${project}: label says $(variant_version "${variant}") but the variant binds ${mvn_bound} -- re-run variant-setup ${variant}" >&2
+    fi
+
     cell_file="${v_root}/cells/${MATRIX_NS:+${MATRIX_NS}/}${project}.json"
     mkdir -p "$(dirname "${cell_file}")"
     jq -n \
@@ -507,6 +533,7 @@ build_component_row() {
       --arg time "${btime}" \
       --arg mvn "$(variant_version "${variant}")" \
       --arg mvn_commit "$(cat "${mvn_commit_dir}/${variant//\//_}" 2>/dev/null || true)" \
+      --arg mvn_bound "${mvn_bound}" \
       --arg jdk "$(effective_jdk "${project}" "${variant}")" \
       --arg head "${head_commit}" \
       --arg host "${host}" \
@@ -514,8 +541,8 @@ build_component_row() {
       --arg log "${cell_log#"${root}"/}" \
       --arg goals "${cell_goals}" \
       '{status:$status, time:$time, mvn_version:$mvn, mvn_commit:$mvn_commit,
-        jdk:$jdk, head_commit:$head, host:$host, ts:$ts, log:$log,
-        goals:$goals}' \
+        mvn_bound:$mvn_bound, jdk:$jdk, head_commit:$head, host:$host,
+        ts:$ts, log:$log, goals:$goals}' \
       > "${cell_file}"
 
     printf '%s\n' "$(cat "${tmp}")"
