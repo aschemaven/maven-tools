@@ -75,3 +75,21 @@ core/mvnd -Dsurefire.timeout=600
 # and it was our flag, not a finding about Maven. The entry had been read as
 # evidence of an upstream defect for two weeks.
 plugins/core/surefire -Dsurefire.excludes=**/E2ETest.java,**/*$*
+
+# maven-shade-plugin declares invoker.parallelThreads=0.75C in its own POM --
+# 12 forked Maven builds on this 16-core host. The matrix already runs
+# PARALLEL_JOBS component rows concurrently, so three shade-sized rows ask for
+# 2.25C and each forked build ends up with about a quarter of a core.
+#
+# Four of shade's ITs (MSHADE-462, MSHADE-413-parallel,
+# dep-reduced-pom-exclusions, dep-reduced-pom-test-jar) hardcode
+# invoker.timeoutInSeconds=60 in their own src/it/projects/*/invoker.properties.
+# A per-invocation value there wins over the mojo parameter, so -D on the CLI
+# cannot raise it: the contention turns straight into red cells, and which IT
+# loses the race varies per run -- which is what made this look flaky rather
+# than like a configuration problem.
+#
+# Measured 2027-01-02 on m3-9: MSHADE-462 timed out twice in one run (60.45 s,
+# 60.70 s) while siblings without the cap passed at 94 s, 102 s, 140 s and
+# 148 s. Capping shade's own fan-out keeps a row near 0.75C in total.
+plugins/packaging/maven-shade-plugin -Dinvoker.parallelThreads=4
