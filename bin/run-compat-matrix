@@ -486,7 +486,18 @@ build_component_row() {
     # first forked IT (2.493 s was recorded for a 7.5-hour cell). The outer
     # reactor's summary is the last one. tail also consumes all input, so no
     # SIGPIPE on the producer.
-    btime=$(sed -nE 's/.*Total time:[[:space:]]*(.*)/\1/p' "${cell_log}" 2>/dev/null | tail -1 || true)
+    #
+    # Capture the duration TOKEN, not the rest of the line. Maven 4.2.0-SNAPSHOT
+    # prints the summary on a single line with no separator before the
+    # timestamp:
+    #
+    #   [ERROR] BUILD FAILURE Total time:  2.536 sFinished at: 2027-01-02T03:03:35+01:00
+    #
+    # so a greedy "(.*)" stored "18:22 minFinished at: 2027-01-02T03:08:00+01:00"
+    # in the time field of every m4-41x cell (measured 2027-01-02). Maven writes
+    # durations as "123 ms", "2.536 s", "18:22 min" or "1:02 h", so stop at the
+    # unit and let the rest of the line go.
+    btime=$(sed -nE 's/.*Total time:[[:space:]]*([0-9][0-9:.]*[[:space:]]*(ms|min|h|s)).*/\1/p' "${cell_log}" 2>/dev/null | tail -1 || true)
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
     cell_file="${v_root}/cells/${MATRIX_NS:+${MATRIX_NS}/}${project}.json"
